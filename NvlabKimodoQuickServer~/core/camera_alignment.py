@@ -30,6 +30,7 @@ class CameraWorldAlignment:
     fit_iterations: int = 0
     trajectory_step_fraction: float = 0.0
     dense_observation_frames: int = 0
+    camera_rotation_source: str = "vggt_raw"
 
     @property
     def actor_to_vggt(self) -> np.ndarray:
@@ -266,8 +267,8 @@ def solve_camera_world_alignment(motion_npz_path: str, camera_npz_path: str,
 
     When image-space keypoints are available, the fit alternates a robust
     actor-origin update with a damped per-frame camera-centre update. Camera
-    rotations remain tied to the smoothed VGGT rotations to prevent this
-    single-view fit from absorbing scale/depth ambiguity as arbitrary yaw.
+    rotations remain exactly at the VGGT camera rotations; this single-view
+    fit is allowed to change translation and camera centres only.
     The keypoint sidecar is expected to be dense; sparse legacy sidecars still
     work, with center corrections interpolated over the camera track.
     """
@@ -421,7 +422,10 @@ def solve_camera_world_alignment(motion_npz_path: str, camera_npz_path: str,
     # Origin first, then camera trajectory. This repeats the approved 100-step
     # alternating schedule; the actor remains metric and only translation is
     # re-fit globally, while each camera centre takes a damped 10% update.
-    rotations_full = _smooth_camera_rotations(camera_rt, gaussian_filter1d, Rotation)
+    # Keep the VGGT camera-to-world rotations byte-for-byte equivalent to the
+    # loaded camera cache. No per-frame rotation smoothing or optimization is
+    # applied in this path.
+    rotations_full = camera_rt[:, :3, :3].transpose(0, 2, 1).copy()
     original_centers_full = gaussian_filter1d(
         _camera_centers_from_rt(camera_rt), sigma=1.0, axis=0, mode="nearest")
     rotations = rotations_full[indices]
@@ -548,6 +552,7 @@ def solve_camera_world_alignment(motion_npz_path: str, camera_npz_path: str,
         _DENSE_ALIGNMENT_ITERATIONS,
         _CAMERA_TRAJECTORY_STEP_FRACTION,
         int(len(indices)),
+        "vggt_raw",
     )
 
 

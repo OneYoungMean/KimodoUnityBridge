@@ -286,5 +286,6 @@ def flowhmr_npz_to_kmb(npz_path: str | Path, frame_indices: list[int] | None = N
             "fit_iterations": alignment.fit_iterations,
             "trajectory_step_fraction": alignment.trajectory_step_fraction,
             "dense_observation_frames": alignment.dense_observation_frames,
+            "camera_rotation_source": alignment.camera_rotation_source,
         }
     return payload, metadata

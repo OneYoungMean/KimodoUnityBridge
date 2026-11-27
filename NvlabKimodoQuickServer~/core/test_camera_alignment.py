@@ -61,6 +61,11 @@ class CameraAlignmentTests(unittest.TestCase):
             self.assertEqual(alignment.dense_observation_frames, frames)
             self.assertEqual(alignment.camera_positions_vggt.shape, (frames, 3))
             self.assertEqual(alignment.camera_rotations_vggt.shape, (frames, 3, 3))
+            self.assertEqual(alignment.camera_rotation_source, "vggt_raw")
+            np.testing.assert_array_equal(
+                alignment.camera_rotations_vggt,
+                np.repeat(np.eye(3, dtype=np.float64)[None], frames, axis=0),
+            )
 
     def test_rest_pose_pelvis_sets_xz_origin_without_zeroing_height(self):
         frames = 3
