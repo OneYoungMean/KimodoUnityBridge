@@ -1294,6 +1294,12 @@ def _normalize_stage_plan(request: dict[str, Any]) -> dict[str, Any] | None:
         item = loop.get(key)
         if item is not None and (isinstance(item, bool) or not isinstance(item, int) or item < 1):
             raise ValueError(f"stage_plan.loop.{key} must be a positive integer.")
+    seam_channels = loop.get("seam_channels")
+    if seam_channels is not None:
+        if (not isinstance(seam_channels, list) or not seam_channels or
+                len(set(seam_channels)) != len(seam_channels) or
+                any(value not in ("pose", "positionXYZ", "RotationY") for value in seam_channels)):
+            raise ValueError("stage_plan.loop.seam_channels must contain unique pose, positionXYZ, or RotationY values.")
     if loop.get("enabled") and loop.get("sample_count", 2) > loop.get("window_frames", 0):
         raise ValueError("stage_plan.loop.sample_count cannot exceed window_frames.")
     records = parse_constraints(request.get("constraints_json"))
@@ -1666,16 +1672,33 @@ def _loop_clip_constraints(output: dict, model: Any, plan: dict[str, Any], attac
         local_rot_quats=motion.local_rot_quats[source_indices].copy(),
         foot_contacts=motion.foot_contacts[source_indices].copy() if motion.foot_contacts is not None else None,
     )
-    mask = {
-        "root_position": [True, True, True],
-        "root_heading": True,
-        "root_rotation": True,
-        "joints": [
-            {"joint_name": name, "position": [True, True, True], "rotation": True}
-            for index, name in enumerate(motion.joint_names)
-            if index != root_index
-        ],
-    }
+    seam_channels = loop.get("seam_channels")
+    if seam_channels is None:
+        # Inspector-authored requests retain their pre-existing full-mask behavior.
+        mask = {
+            "root_position": [True, True, True],
+            "root_heading": True,
+            "root_rotation": True,
+            "joints": [
+                {"joint_name": name, "position": [True, True, True], "rotation": True}
+                for index, name in enumerate(motion.joint_names)
+                if index != root_index
+            ],
+        }
+    else:
+        lock_pose = "pose" in seam_channels
+        lock_root_position = "positionXYZ" in seam_channels
+        lock_root_heading = "RotationY" in seam_channels
+        mask = {
+            "root_position": [lock_root_position] * 3,
+            "root_heading": lock_root_heading,
+            "root_rotation": False,
+            "joints": [
+                {"joint_name": name, "position": [False, False, False], "rotation": True}
+                for index, name in enumerate(motion.joint_names)
+                if index != root_index and lock_pose
+            ],
+        }
     result = []
     tail = _transform_kmb_motion(window, rotation, destination_root - rotation @ source_root)
     for reference, start, purpose in ((window, source_start, "loop_begin"), (tail, destination_start, "loop_end")):

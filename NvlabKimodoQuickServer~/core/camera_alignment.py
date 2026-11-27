@@ -25,6 +25,11 @@ class CameraWorldAlignment:
     median_observation_error_px: float
     frames_used: int
     observation_type: str = "bbox"
+    camera_positions_vggt: np.ndarray | None = None
+    camera_rotations_vggt: np.ndarray | None = None
+    fit_iterations: int = 0
+    trajectory_step_fraction: float = 0.0
+    dense_observation_frames: int = 0
 
     @property
     def actor_to_vggt(self) -> np.ndarray:
@@ -101,6 +106,8 @@ def _project(points_actor: np.ndarray, camera_rt: np.ndarray, intrinsics: np.nda
 _OPENCV_TO_YUP = np.diag((1.0, -1.0, -1.0, 1.0))
 _ACTOR_TO_UNITY_WORLD_BASIS = np.diag((-1.0, 1.0, 1.0))
 _UNITY_TO_OPENCV_CAMERA_BASIS = np.diag((1.0, -1.0, 1.0))
+_DENSE_ALIGNMENT_ITERATIONS = 100
+_CAMERA_TRAJECTORY_STEP_FRACTION = 0.10
 
 
 def transform_camera_track_actor_to_unity(
@@ -206,17 +213,68 @@ def _select_keypoint_observations(keypoints: np.ndarray, actor_joints: np.ndarra
     indices = np.flatnonzero(valid)
     if indices.size < 4:
         raise ValueError("At least four valid keypoint frames are required for camera alignment.")
-    if indices.size > 64:
-        indices = indices[np.linspace(0, indices.size - 1, 64).round().astype(np.int64)]
+    # Keep every valid frame.  The production camera sidecar is intentionally
+    # dense; capping this list to 64 frames makes the camera solve behave like
+    # the old sparse global-alignment path and loses the motion signal.
     return points[indices], obs[indices], indices
+
+
+def _camera_centers_from_rt(camera_rt: np.ndarray) -> np.ndarray:
+    """Return camera-to-world centers from world-to-camera matrices."""
+    rotation_c2w = camera_rt[:, :3, :3].transpose(0, 2, 1)
+    return -np.einsum("nij,nj->ni", rotation_c2w, camera_rt[:, :3, 3])
+
+
+def _smooth_camera_rotations(camera_rt: np.ndarray, gaussian_filter1d, Rotation) -> np.ndarray:
+    """Smooth camera-to-world rotations while preserving quaternion signs."""
+    rotations = camera_rt[:, :3, :3].transpose(0, 2, 1)
+    quaternions = Rotation.from_matrix(rotations).as_quat()
+    for index in range(1, len(quaternions)):
+        if float(np.dot(quaternions[index - 1], quaternions[index])) < 0.0:
+            quaternions[index] *= -1.0
+    smoothed = gaussian_filter1d(quaternions, sigma=1.0, axis=0, mode="nearest")
+    smoothed /= np.linalg.norm(smoothed, axis=1, keepdims=True).clip(1e-12)
+    return Rotation.from_quat(smoothed).as_matrix()
+
+
+def _make_camera_rt(rotations_c2w: np.ndarray, centers: np.ndarray) -> np.ndarray:
+    """Build world-to-camera RT matrices from camera-to-world pose samples."""
+    result = np.zeros((len(centers), 4, 4), dtype=np.float64)
+    result[:, 3, 3] = 1.0
+    result[:, :3, :3] = rotations_c2w.transpose(0, 2, 1)
+    result[:, :3, 3] = -np.einsum("nij,nj->ni", result[:, :3, :3], centers)
+    return result
+
+
+def _interpolate_center_correction(frame_count: int, indices: np.ndarray,
+                                   selected_correction: np.ndarray) -> np.ndarray:
+    """Spread selected-frame center corrections over the full camera track."""
+    if len(indices) == frame_count:
+        return selected_correction
+    result = np.empty((frame_count, 3), dtype=np.float64)
+    full = np.arange(frame_count, dtype=np.float64)
+    sample = indices.astype(np.float64)
+    for axis in range(3):
+        result[:, axis] = np.interp(full, sample, selected_correction[:, axis])
+    return result
 
 
 def solve_camera_world_alignment(motion_npz_path: str, camera_npz_path: str,
                                  bbox_npz_path: str | None = None,
                                  keypoints_npz_path: str | None = None) -> CameraWorldAlignment:
-    """Solve actor-pelvis to VGGT-world alignment from the generated artifacts."""
+    """Fit dense actor/camera reprojection and return an actor-to-VGGT transform.
+
+    When image-space keypoints are available, the fit alternates a robust
+    actor-origin update with a damped per-frame camera-centre update. Camera
+    rotations remain tied to the smoothed VGGT rotations to prevent this
+    single-view fit from absorbing scale/depth ambiguity as arbitrary yaw.
+    The keypoint sidecar is expected to be dense; sparse legacy sidecars still
+    work, with center corrections interpolated over the camera track.
+    """
     try:
         from scipy.optimize import least_squares
+        from scipy.ndimage import gaussian_filter1d
+        from scipy.spatial.transform import Rotation
     except ImportError as exc:  # pragma: no cover - only hit in an incomplete FlowHMR env
         raise RuntimeError("Camera alignment requires scipy in the FlowHMR environment.") from exc
 
@@ -251,22 +309,33 @@ def solve_camera_world_alignment(motion_npz_path: str, camera_npz_path: str,
         observation_type = "bbox"
     rt = camera_rt[indices]
     k = intrinsics[indices]
+    points_fit = points
+    observations_fit = observations
+    initial_rows = np.arange(len(indices), dtype=np.int64)
+    # Keep the initial global search bounded. The subsequent origin and
+    # trajectory iterations below use every valid dense frame.
+    if observation_type == "keypoints" and len(initial_rows) > 64:
+        initial_rows = np.linspace(0, len(initial_rows) - 1, 64).round().astype(np.int64)
+    rt_initial = rt[initial_rows]
+    k_initial = k[initial_rows]
+    points_initial = points_fit[initial_rows]
+    observations_initial = observations_fit[initial_rows]
     if observation_type == "keypoints":
-        observed_height = float(np.median(observations[:, :, 1].max(axis=1) - observations[:, :, 1].min(axis=1)))
+        observed_height = float(np.median(observations_initial[:, :, 1].max(axis=1) - observations_initial[:, :, 1].min(axis=1)))
     else:
-        observed_height = float(np.median(observations[:, 3] - observations[:, 1]))
-    body_height = float(np.median(np.max(points[:, :, 1], axis=1) - np.min(points[:, :, 1], axis=1)))
+        observed_height = float(np.median(observations_initial[:, 3] - observations_initial[:, 1]))
+    body_height = float(np.median(np.max(points_initial[:, :, 1], axis=1) - np.min(points_initial[:, :, 1], axis=1)))
     if not np.isfinite(body_height) or body_height <= 1e-4:
         raise ValueError("FlowHMR body height is invalid for camera alignment.")
-    fy = float(np.median(k[:, 1, 1]))
+    fy = float(np.median(k_initial[:, 1, 1]))
     initial_depth = max(0.2, fy * body_height / max(observed_height, 1.0))
     if observation_type == "keypoints":
-        first_center = observations.mean(axis=1)
+        first_center = observations_initial.mean(axis=1)
     else:
-        first_center = (observations[:, :2] + observations[:, 2:]) * 0.5
-    image_center = np.stack((k[:, 0, 2], k[:, 1, 2]), axis=-1)
-    ray_offsets = (first_center - image_center) / np.stack((k[:, 0, 0], k[:, 1, 1]), axis=-1)
-    actor_center = np.median(points.mean(axis=1), axis=0)
+        first_center = (observations_initial[:, :2] + observations_initial[:, 2:]) * 0.5
+    image_center = np.stack((k_initial[:, 0, 2], k_initial[:, 1, 2]), axis=-1)
+    ray_offsets = (first_center - image_center) / np.stack((k_initial[:, 0, 0], k_initial[:, 1, 1]), axis=-1)
+    actor_center = np.median(points_initial.mean(axis=1), axis=0)
 
     # The ray is measured in camera coordinates.  Convert it through the
     # selected frame's camera-to-world pose before using it as the initial
@@ -276,7 +345,7 @@ def solve_camera_world_alignment(motion_npz_path: str, camera_npz_path: str,
     camera_targets = np.column_stack((ray_offsets * initial_depth,
                                       np.full(len(ray_offsets), initial_depth),
                                       np.ones(len(ray_offsets))))
-    camera_to_world = np.linalg.inv(rt)
+    camera_to_world = np.linalg.inv(rt_initial)
     world_targets = np.einsum("tij,tj->ti", camera_to_world, camera_targets)
     target_center_world = np.median(world_targets[:, :3], axis=0)
 
@@ -285,18 +354,18 @@ def solve_camera_world_alignment(motion_npz_path: str, camera_npz_path: str,
         translation = parameters[1:4]
         # FlowHMR's SMPL-H joint positions are in model meters.  Keeping their
         # scale fixed anchors the monocular camera distance to a real unit.
-        projected, depth = _project(points, rt, k, 1.0, yaw, translation)
+        projected, depth = _project(points_initial, rt_initial, k_initial, 1.0, yaw, translation)
         if observation_type == "keypoints":
-            center_residual = ((projected - observations) /
+            center_residual = ((projected - observations_initial) /
                                np.asarray((image_size_hw[1], image_size_hw[0])))
             behind = np.minimum(depth, 0.0)
             depth_residual = (np.abs(behind).mean(axis=1) / max(initial_depth, 1e-3))[:, None]
             return np.concatenate((center_residual.reshape(-1), np.repeat(depth_residual, projected.shape[1], axis=1).reshape(-1)))
         predicted = np.stack((projected[:, :, 0].min(axis=1), projected[:, :, 1].min(axis=1),
                               projected[:, :, 0].max(axis=1), projected[:, :, 1].max(axis=1)), axis=1)
-        obs_center = (observations[:, :2] + observations[:, 2:]) * 0.5
+        obs_center = (observations_initial[:, :2] + observations_initial[:, 2:]) * 0.5
         pred_center = (predicted[:, :2] + predicted[:, 2:]) * 0.5
-        obs_size = np.maximum(observations[:, 2:] - observations[:, :2], 2.0)
+        obs_size = np.maximum(observations_initial[:, 2:] - observations_initial[:, :2], 2.0)
         pred_size = np.maximum(predicted[:, 2:] - predicted[:, :2], 2.0)
         center_residual = (pred_center - obs_center) / np.asarray((image_size_hw[1], image_size_hw[0]))
         size_residual = np.log(pred_size / obs_size)
@@ -323,14 +392,14 @@ def solve_camera_world_alignment(motion_npz_path: str, camera_npz_path: str,
             candidates.append(fitted.x)
 
     def candidate_error(parameters: np.ndarray) -> tuple[float, np.ndarray, np.ndarray]:
-        projected, depth = _project(points, rt, k, 1.0, float(parameters[0]), parameters[1:4])
+        projected, depth = _project(points_initial, rt_initial, k_initial, 1.0, float(parameters[0]), parameters[1:4])
         if observation_type == "keypoints":
-            error_values = np.linalg.norm(projected - observations, axis=2).reshape(-1)
+            error_values = np.linalg.norm(projected - observations_initial, axis=2).reshape(-1)
         else:
             predicted = np.stack((projected[:, :, 0].min(axis=1), projected[:, :, 1].min(axis=1),
                                   projected[:, :, 0].max(axis=1), projected[:, :, 1].max(axis=1)), axis=1)
             error_values = np.linalg.norm(((predicted[:, :2] + predicted[:, 2:]) -
-                                           (observations[:, :2] + observations[:, 2:])) * 0.5, axis=1)
+                                           (observations_initial[:, :2] + observations_initial[:, 2:])) * 0.5, axis=1)
         score = float(np.median(error_values)) if np.isfinite(error_values).all() else float("inf")
         if np.any(depth <= 0.0):
             score = float("inf")
@@ -345,15 +414,164 @@ def solve_camera_world_alignment(motion_npz_path: str, camera_npz_path: str,
     translation = result_x[1:4].astype(np.float64)
     if best_score > max(image_size_hw) * 0.15:
         raise ValueError(f"Camera alignment residual is too large: median_observation_error_px={best_score:.2f}")
-    return CameraWorldAlignment(scale, yaw, translation, best_score, int(indices.size), observation_type)
+
+    if observation_type != "keypoints":
+        return CameraWorldAlignment(scale, yaw, translation, best_score, int(indices.size), observation_type)
+
+    # Origin first, then camera trajectory. This repeats the approved 100-step
+    # alternating schedule; the actor remains metric and only translation is
+    # re-fit globally, while each camera centre takes a damped 10% update.
+    rotations_full = _smooth_camera_rotations(camera_rt, gaussian_filter1d, Rotation)
+    original_centers_full = gaussian_filter1d(
+        _camera_centers_from_rt(camera_rt), sigma=1.0, axis=0, mode="nearest")
+    rotations = rotations_full[indices]
+    reference_centers = original_centers_full[indices].copy()
+    centers = reference_centers.copy()
+    rotation_actor_to_vggt = np.asarray((
+        (np.cos(yaw), 0.0, -np.sin(yaw)),
+        (0.0, 1.0, 0.0),
+        (np.sin(yaw), 0.0, np.cos(yaw)),
+    ), dtype=np.float64)
+    iteration_points = points
+    iteration_observations = observations
+    iteration_k = k
+
+    def make_selected_rt(selected_centers: np.ndarray) -> np.ndarray:
+        return _make_camera_rt(rotations, selected_centers)
+
+    def reprojection_errors(selected_centers: np.ndarray, selected_translation: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        projected_points, point_depths = _project(
+            iteration_points, make_selected_rt(selected_centers), iteration_k,
+            scale, yaw, selected_translation)
+        return np.linalg.norm(projected_points - iteration_observations, axis=2), point_depths
+
+    def objective(selected_centers: np.ndarray, selected_translation: np.ndarray) -> float:
+        errors, point_depths = reprojection_errors(selected_centers, selected_translation)
+        if not np.isfinite(errors).all() or np.any(point_depths <= 0.0):
+            return float("inf")
+        return float(np.mean(errors))
+
+    for _ in range(_DENSE_ALIGNMENT_ITERATIONS):
+        current_rt = make_selected_rt(centers)
+        current_objective = objective(centers, translation)
+
+        def translation_residual(candidate_translation: np.ndarray) -> np.ndarray:
+            projected_points, _ = _project(
+                iteration_points, current_rt, iteration_k, scale, yaw, candidate_translation)
+            return (projected_points - iteration_observations).reshape(-1)
+
+        origin_fit = least_squares(
+            translation_residual,
+            translation,
+            loss="soft_l1",
+            f_scale=20.0,
+            x_scale="jac",
+            max_nfev=40,
+        )
+        origin_delta = np.asarray(origin_fit.x, dtype=np.float64) - translation
+        origin_factor = 1.0
+        while origin_factor >= 1.0 / 128.0:
+            candidate_translation = translation + origin_factor * origin_delta
+            candidate_objective = objective(centers, candidate_translation)
+            if candidate_objective <= current_objective:
+                translation = candidate_translation
+                current_objective = candidate_objective
+                break
+            origin_factor *= 0.5
+
+        world_points = scale * (iteration_points @ rotation_actor_to_vggt.T) + translation[None, None, :]
+        rotation_vggt_to_camera = rotations.transpose(0, 2, 1)
+        center_delta = np.zeros_like(centers)
+        for frame in range(len(indices)):
+            camera_points = (world_points[frame] - centers[frame][None, :]) @ rotation_vggt_to_camera[frame].T
+            z = camera_points[:, 2]
+            valid = np.isfinite(iteration_observations[frame]).all(axis=1) & (z > 1e-4)
+            if int(valid.sum()) < 6:
+                continue
+            xyz = camera_points[valid]
+            fx, fy = float(iteration_k[frame, 0, 0]), float(iteration_k[frame, 1, 1])
+            cx, cy = float(iteration_k[frame, 0, 2]), float(iteration_k[frame, 1, 2])
+            predicted = np.column_stack((fx * xyz[:, 0] / xyz[:, 2] + cx,
+                                         fy * xyz[:, 1] / xyz[:, 2] + cy))
+            residual = iteration_observations[frame, valid] - predicted
+            errors = np.linalg.norm(residual, axis=1)
+            weights = 1.0 / np.sqrt(1.0 + (errors / 20.0) ** 2)
+            camera_rotation = rotation_vggt_to_camera[frame]
+            row_x, row_y, row_z = camera_rotation[0], camera_rotation[1], camera_rotation[2]
+            xx, yy, zz = xyz[:, 0], xyz[:, 1], xyz[:, 2]
+            du = fx * (-row_x[None, :] * zz[:, None] + xx[:, None] * row_z[None, :]) / (zz[:, None] ** 2)
+            dv = fy * (-row_y[None, :] * zz[:, None] + yy[:, None] * row_z[None, :]) / (zz[:, None] ** 2)
+            jacobian = np.empty((2 * len(xyz), 3), dtype=np.float64)
+            jacobian[0::2], jacobian[1::2] = du, dv
+            rhs = residual.reshape(-1)
+            row_weights = np.repeat(weights, 2)
+            jacobian *= row_weights[:, None]
+            rhs *= row_weights
+            # A weak VGGT prior keeps per-frame center updates identifiable.
+            prior_weight = 0.03
+            augmented_jacobian = np.vstack((jacobian, np.sqrt(prior_weight) * np.eye(3)))
+            augmented_rhs = np.r_[rhs, np.sqrt(prior_weight) * (reference_centers[frame] - centers[frame])]
+            step, *_ = np.linalg.lstsq(augmented_jacobian, augmented_rhs, rcond=None)
+            step_norm = float(np.linalg.norm(step))
+            if step_norm > 0.25:
+                step *= 0.25 / step_norm
+            center_delta[frame] = step
+        center_delta = gaussian_filter1d(center_delta, sigma=2.0, axis=0, mode="nearest")
+        trajectory_factor = 1.0
+        while trajectory_factor >= 1.0 / 128.0:
+            candidate_centers = centers + _CAMERA_TRAJECTORY_STEP_FRACTION * trajectory_factor * center_delta
+            candidate_objective = objective(candidate_centers, translation)
+            if candidate_objective <= current_objective:
+                centers = candidate_centers
+                break
+            trajectory_factor *= 0.5
+
+    fitted_errors, fitted_depths = reprojection_errors(centers, translation)
+    finite_errors = fitted_errors[np.isfinite(fitted_errors)]
+    if finite_errors.size == 0 or np.any(fitted_depths <= 0.0):
+        raise ValueError("Dense camera trajectory fit did not converge to finite positive-depth projections.")
+    full_correction = _interpolate_center_correction(
+        len(camera_rt), indices, centers - reference_centers)
+    fitted_centers_full = original_centers_full + full_correction
+    median_error = float(np.median(finite_errors))
+    if median_error > max(image_size_hw) * 0.15:
+        raise ValueError(f"Dense camera trajectory residual is too large: median_observation_error_px={median_error:.2f}")
+    return CameraWorldAlignment(
+        scale,
+        yaw,
+        translation.astype(np.float64),
+        median_error,
+        int(len(indices)),
+        observation_type,
+        fitted_centers_full.astype(np.float64),
+        rotations_full.astype(np.float64),
+        _DENSE_ALIGNMENT_ITERATIONS,
+        _CAMERA_TRAJECTORY_STEP_FRACTION,
+        int(len(indices)),
+    )
 
 
 def transform_camera_track_to_actor_world(camera_npz_path: str, alignment: CameraWorldAlignment) -> tuple[np.ndarray, np.ndarray]:
     """Return actor-world camera positions and camera-to-world rotations."""
+    inverse_alignment = alignment.vggt_to_actor
+    if alignment.camera_positions_vggt is not None and alignment.camera_rotations_vggt is not None:
+        if alignment.camera_positions_vggt.ndim != 2 or alignment.camera_positions_vggt.shape[1] != 3:
+            raise ValueError("Fitted VGGT camera positions must have shape [frames,3].")
+        if alignment.camera_rotations_vggt.shape != (len(alignment.camera_positions_vggt), 3, 3):
+            raise ValueError("Fitted VGGT camera rotations do not match the camera position track.")
+        camera_actor_positions = (
+            alignment.camera_positions_vggt @ inverse_alignment[:3, :3].T
+            + inverse_alignment[:3, 3][None, :]
+        )
+        rotations_vggt_to_actor = inverse_alignment[:3, :3] * float(alignment.scale)
+        rotations_actor = rotations_vggt_to_actor[None] @ alignment.camera_rotations_vggt
+        if not np.isfinite(camera_actor_positions).all() or not np.isfinite(rotations_actor).all():
+            raise ValueError("Fitted camera track contains non-finite values after actor-space alignment.")
+        return camera_actor_positions.astype(np.float32), rotations_actor.astype(np.float64)
+
     with np.load(camera_npz_path, allow_pickle=False) as data:
         camera_rt = _load_yup_camera_rt(data)
     camera_world = np.linalg.inv(camera_rt)
-    inverse_alignment = alignment.vggt_to_actor
     camera_actor = inverse_alignment[None] @ camera_world
     # The inverse similarity's linear block is R^T / scale. Camera rotations
     # need only R^T; retaining or dividing scale here yields a non-orthogonal

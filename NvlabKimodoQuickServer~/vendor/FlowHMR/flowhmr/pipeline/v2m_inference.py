@@ -1266,15 +1266,31 @@ class V2MInferenceEngine:
         _pcb(StageName.GENERATION, 100, "Generation complete")
 
         # Camera-to-pelvis calibration needs image-space joints, not only the
-        # detector box.  Sample a bounded number of frames with the already
-        # loaded SAM 3D Body model and keep the sidecar next to the caches.
+        # detector box.  Extract every tracked frame with the already loaded
+        # SAM 3D Body model.  The command-side fit uses the temporal signal
+        # across the whole track; a sparse cache makes the trajectory update
+        # under-constrained and can preserve the old camera jumpiness.
         if not static_camera and self.sam_extractor is not None:
             keypoint_path = os.path.join(sub_dir, f"{video_name}_sam3d_keypoints2d.npz")
-            if not os.path.exists(keypoint_path):
-                bbox_payload = np.load(bbox_npz_path)
-                bbox_for_alignment = bbox_payload["bbox"].astype(np.float32)
-                keypoint_payload_indices = np.linspace(0, t_track - 1, min(24, t_track)).round().astype(np.int64)
-                print(f"  [camera] extracting SAM 2D calibration points: {len(keypoint_payload_indices)} frames")
+            dense_cache = False
+            if os.path.exists(keypoint_path):
+                try:
+                    with np.load(keypoint_path, allow_pickle=False) as cached:
+                        cached_points = np.asarray(cached["keypoints_2d"])
+                        cached_indices = np.asarray(cached["frame_indices"], dtype=np.int64)
+                    dense_cache = (
+                        cached_points.shape == (t_track, 70, 2)
+                        and cached_indices.shape == (t_track,)
+                        and np.array_equal(cached_indices, np.arange(t_track, dtype=np.int64))
+                        and np.isfinite(cached_points).all()
+                    )
+                except (KeyError, OSError, ValueError):
+                    dense_cache = False
+            if not dense_cache:
+                with np.load(bbox_npz_path, allow_pickle=False) as bbox_payload:
+                    bbox_for_alignment = bbox_payload["bbox"].astype(np.float32)
+                keypoint_payload_indices = np.arange(t_track, dtype=np.int64)
+                print(f"  [camera] extracting dense SAM 2D calibration points: {len(keypoint_payload_indices)} frames")
                 keypoints_2d = self.sam_extractor.extract_video_keypoints(
                     working_video,
                     bbox_xyxy=torch.from_numpy(bbox_for_alignment),
@@ -1289,6 +1305,8 @@ class V2MInferenceEngine:
                     frame_indices=keypoint_payload_indices,
                 )
                 print(f"  [camera] saved 2D calibration points -> {keypoint_path}")
+            else:
+                print(f"  [camera] reusing dense SAM 2D calibration points: {t_track} frames")
 
 
         return sub_dir

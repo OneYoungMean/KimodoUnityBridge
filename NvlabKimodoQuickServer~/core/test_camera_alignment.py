@@ -56,6 +56,11 @@ class CameraAlignmentTests(unittest.TestCase):
             self.assertAlmostEqual(alignment.scale, 1.0, places=2)
             self.assertLess(alignment.median_observation_error_px, 1.0)
             self.assertEqual(alignment.observation_type, "keypoints")
+            self.assertEqual(alignment.fit_iterations, 100)
+            self.assertAlmostEqual(alignment.trajectory_step_fraction, 0.10, places=7)
+            self.assertEqual(alignment.dense_observation_frames, frames)
+            self.assertEqual(alignment.camera_positions_vggt.shape, (frames, 3))
+            self.assertEqual(alignment.camera_rotations_vggt.shape, (frames, 3, 3))
 
     def test_rest_pose_pelvis_sets_xz_origin_without_zeroing_height(self):
         frames = 3

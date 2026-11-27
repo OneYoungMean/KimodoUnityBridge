@@ -283,5 +283,8 @@ def flowhmr_npz_to_kmb(npz_path: str | Path, frame_indices: list[int] | None = N
             "median_observation_error_px": alignment.median_observation_error_px,
             "frames_used": alignment.frames_used,
             "observation_type": alignment.observation_type,
+            "fit_iterations": alignment.fit_iterations,
+            "trajectory_step_fraction": alignment.trajectory_step_fraction,
+            "dense_observation_frames": alignment.dense_observation_frames,
         }
     return payload, metadata
