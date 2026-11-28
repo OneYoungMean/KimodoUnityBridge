@@ -33,12 +33,17 @@ class CameraAlignmentTests(unittest.TestCase):
                      smooth_root_pos=np.zeros((frames, 3), dtype=np.float32),
                      pelvis_world=np.zeros((frames, 3), dtype=np.float32),
                      trans=np.zeros((frames, 3), dtype=np.float32))
+            with np.load(root / "motion.npz", allow_pickle=False) as motion_data:
+                actor_joints = _reconstruct_smplh_joints(motion_data)
 
             intrinsics = np.repeat(np.asarray([[[600.0, 0.0, 320.0],
                                                 [0.0, 600.0, 360.0],
                                                 [0.0, 0.0, 1.0]]]), frames, axis=0)
             camera_rt = np.repeat(np.eye(4, dtype=np.float64)[None], frames, axis=0)
-            actor_to_vggt = 1.2 * joints + np.asarray((0.1, -0.1, 4.0))
+            # The production alignment keeps the metric SMPL-H scale fixed;
+            # the test therefore uses the same scale and exercises only the
+            # fitted translation and per-frame camera-centre updates.
+            actor_to_vggt = actor_joints + np.asarray((0.1, -0.1, 4.0))
             projected = np.stack((intrinsics[:, None, 0, 0] * actor_to_vggt[:, :, 0] / actor_to_vggt[:, :, 2] + intrinsics[:, None, 0, 2],
                                   intrinsics[:, None, 1, 1] * actor_to_vggt[:, :, 1] / actor_to_vggt[:, :, 2] + intrinsics[:, None, 1, 2]), axis=-1)
             keypoints = np.full((frames, 70, 2), np.nan, dtype=np.float32)
@@ -54,6 +59,9 @@ class CameraAlignmentTests(unittest.TestCase):
                 str(root / "bbox.npz"), str(root / "keypoints.npz"))
 
             self.assertAlmostEqual(alignment.scale, 1.0, places=2)
+            np.testing.assert_allclose(
+                alignment.actor_to_vggt[:3, :3], np.eye(3), atol=1e-12,
+            )
             self.assertLess(alignment.median_observation_error_px, 1.0)
             self.assertEqual(alignment.observation_type, "keypoints")
             self.assertEqual(alignment.fit_iterations, 100)
@@ -88,8 +96,7 @@ class CameraAlignmentTests(unittest.TestCase):
         self.assertAlmostEqual(float(restored[0, 0, 1]), 1.1, places=6)
 
     def test_camera_rotation_remains_orthonormal_and_rt_fallback_works(self):
-        yaw = 0.35
-        alignment = CameraWorldAlignment(2.0, yaw, np.asarray((0.3, -0.2, 4.0)), 0.0, 4)
+        alignment = CameraWorldAlignment(2.0, np.asarray((0.3, -0.2, 4.0)), 0.0, 4)
         camera_world = np.eye(4, dtype=np.float64)
         camera_world[:3, 3] = (1.0, 1.5, -2.0)
         camera_rt = np.linalg.inv(camera_world)[None]

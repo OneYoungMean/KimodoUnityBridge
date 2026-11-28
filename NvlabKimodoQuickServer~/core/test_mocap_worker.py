@@ -173,6 +173,39 @@ class MocapWorkerTests(unittest.TestCase):
         self.assertEqual(result["flowhmr_status"], "completed")
         self.assertEqual(result["kmb_status"], "completed")
 
+    def test_result_builder_surfaces_camera_alignment_policy_for_media_import(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            motion = root / "motion.npz"
+            camera = root / "clip_vggt_camera.npz"
+            bbox = root / "clip_bbox.npz"
+            np.savez(motion, poses=np.zeros((2, 1), dtype=np.float32), mocap_framerate=np.array([30.0]))
+            camera.write_bytes(b"camera")
+            np.savez(bbox, bbox=np.tile(np.asarray([[10, 10, 30, 40]], dtype=np.float32), (2, 1)))
+            timing_result = {
+                "source_fps": 30.0,
+                "source_frame_count": 2,
+                "source_duration_seconds": 2.0 / 30.0,
+                "frame_timestamps_seconds": [0.0, 1.0 / 30.0],
+                "tracking_frame_range": [0, 2],
+                "human_detection": np.ones(2, dtype=np.uint8),
+                "human_detection_track_id": 7,
+                "human_detection_frame_range": [0, 2],
+            }
+            camera_alignment = {
+                "global_rotation_policy": "fixed_coordinate_basis_no_yaw_fit",
+                "scale": 1.0,
+            }
+            with patch.object(mocap_worker, "_resolve_source_timing", return_value=timing_result), patch.object(
+                mocap_worker, "flowhmr_npz_to_kmb", return_value=(b"kmb", {"frame_count": 2, "camera_alignment": camera_alignment})
+            ):
+                result, payload = mocap_worker._build_result(
+                    "video", motion, None, camera_npz_path=camera, media_path=root / "source.mp4",
+                    bbox_npz_path=bbox)
+
+        self.assertEqual(payload, b"kmb")
+        self.assertEqual(result["camera_alignment"], camera_alignment)
+
     def test_result_builder_reports_detection_failure_after_kmb_creation(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

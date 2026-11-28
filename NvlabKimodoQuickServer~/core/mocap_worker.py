@@ -93,6 +93,11 @@ def _build_result(kind: str, npz_path: Path, person: str | None,
     if camera_npz_path is not None:
         result["camera_enabled"] = True
         result["camera_cache_path"] = str(camera_npz_path)
+        if "camera_alignment" in kmb_meta:
+            # Surface the solver policy in the pose.frommedia terminal result
+            # so Unity/clip import callers can verify the camera path used the
+            # fixed VGGT basis instead of an implicit global-yaw correction.
+            result["camera_alignment"] = kmb_meta["camera_alignment"]
     if person is not None:
         result["person"] = person
     return result, payload

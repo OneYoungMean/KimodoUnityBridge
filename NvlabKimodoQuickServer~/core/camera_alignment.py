@@ -1,9 +1,10 @@
 """Align VGGT camera poses to the FlowHMR SMPL-H world.
 
-The alignment is deliberately small and explicit: both spaces are Y-up, so
-we solve a similarity transform with one yaw angle, one scale, and a
-translation.  The observed person boxes provide the image-space constraints.
-The resulting actor space uses the SMPL-H/SMPL-X rest-pose pelvis XZ origin.
+The actor and VGGT spaces use a fixed shared yaw convention.  The solver does
+not fit a global yaw: a global heading is not observable from a single moving
+person and would let the alignment absorb trajectory or pose errors.  The
+observed image points constrain translation and the per-frame camera centres;
+the resulting actor space uses the SMPL-H/SMPL-X rest-pose pelvis XZ origin.
 """
 
 from __future__ import annotations
@@ -14,13 +15,14 @@ from typing import Any
 
 import numpy as np
 
+CAMERA_ALIGNMENT_POLICY = "fixed_coordinate_basis_no_yaw_fit"
+
 
 @dataclass(frozen=True)
 class CameraWorldAlignment:
-    """Similarity transform mapping actor coordinates into VGGT world."""
+    """Fixed-basis transform mapping actor coordinates into VGGT world."""
 
     scale: float
-    yaw_radians: float
     translation: np.ndarray
     median_observation_error_px: float
     frames_used: int
@@ -34,11 +36,8 @@ class CameraWorldAlignment:
 
     @property
     def actor_to_vggt(self) -> np.ndarray:
-        c = float(np.cos(self.yaw_radians))
-        s = float(np.sin(self.yaw_radians))
-        rotation = np.asarray(((c, 0.0, -s), (0.0, 1.0, 0.0), (s, 0.0, c)), dtype=np.float64)
         result = np.eye(4, dtype=np.float64)
-        result[:3, :3] = float(self.scale) * rotation
+        result[:3, :3] = float(self.scale) * np.eye(3, dtype=np.float64)
         result[:3, 3] = np.asarray(self.translation, dtype=np.float64)
         return result
 
@@ -91,11 +90,9 @@ def _reconstruct_smplh_joints(data: Any) -> np.ndarray:
 
 
 def _project(points_actor: np.ndarray, camera_rt: np.ndarray, intrinsics: np.ndarray,
-             scale: float, yaw: float, translation: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    c = float(np.cos(yaw))
-    s = float(np.sin(yaw))
-    rotation = np.asarray(((c, 0.0, -s), (0.0, 1.0, 0.0), (s, 0.0, c)), dtype=np.float64)
-    world = scale * (points_actor @ rotation.T) + translation[None, None, :]
+             scale: float, translation: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Project actor points using the fixed actor-to-VGGT yaw convention."""
+    world = scale * points_actor + translation[None, None, :]
     camera = np.einsum("tij,tkj->tki", camera_rt[:, :3, :3], world) + camera_rt[:, None, :3, 3]
     depth = camera[:, :, 2]
     safe_depth = np.maximum(depth, 1e-5)
@@ -350,12 +347,10 @@ def solve_camera_world_alignment(motion_npz_path: str, camera_npz_path: str,
     world_targets = np.einsum("tij,tj->ti", camera_to_world, camera_targets)
     target_center_world = np.median(world_targets[:, :3], axis=0)
 
-    def residual(parameters: np.ndarray) -> np.ndarray:
-        yaw = float(parameters[0])
-        translation = parameters[1:4]
+    def residual(translation: np.ndarray) -> np.ndarray:
         # FlowHMR's SMPL-H joint positions are in model meters.  Keeping their
         # scale fixed anchors the monocular camera distance to a real unit.
-        projected, depth = _project(points_initial, rt_initial, k_initial, 1.0, yaw, translation)
+        projected, depth = _project(points_initial, rt_initial, k_initial, 1.0, translation)
         if observation_type == "keypoints":
             center_residual = ((projected - observations_initial) /
                                np.asarray((image_size_hw[1], image_size_hw[0])))
@@ -374,26 +369,18 @@ def solve_camera_world_alignment(motion_npz_path: str, camera_npz_path: str,
         depth_residual = (np.abs(behind).mean(axis=1) / max(initial_depth, 1e-3))[:, None]
         return np.concatenate((center_residual, size_residual, depth_residual), axis=1).reshape(-1)
 
-    candidates = []
-    bounds = (np.asarray((-np.pi, -100.0, -100.0, -100.0)),
-              np.asarray((np.pi, 100.0, 100.0, 100.0)))
-    for yaw0 in (0.0, np.pi, -np.pi / 2, np.pi / 2):
-        c0 = float(np.cos(yaw0))
-        s0 = float(np.sin(yaw0))
-        rotation0 = np.asarray(((c0, 0.0, -s0), (0.0, 1.0, 0.0), (s0, 0.0, c0)))
-        translation0 = target_center_world - rotation0 @ actor_center
-        x0 = np.asarray((yaw0, *translation0), dtype=np.float64)
-        # Keep the geometric initialization as a candidate because the
-        # monocular scale is fixed by the metric SMPL-H body dimensions.
-        candidates.append(x0)
-        fitted = least_squares(
-            residual, x0, bounds=bounds, loss="soft_l1", f_scale=0.02, max_nfev=2000,
-        )
-        if np.isfinite(fitted.x).all():
-            candidates.append(fitted.x)
+    bounds = (np.asarray((-100.0, -100.0, -100.0)),
+              np.asarray((100.0, 100.0, 100.0)))
+    translation0 = target_center_world - actor_center
+    fitted = least_squares(
+        residual, translation0, bounds=bounds, loss="soft_l1", f_scale=0.02, max_nfev=2000,
+    )
+    candidates = [translation0]
+    if np.isfinite(fitted.x).all():
+        candidates.append(fitted.x)
 
     def candidate_error(parameters: np.ndarray) -> tuple[float, np.ndarray, np.ndarray]:
-        projected, depth = _project(points_initial, rt_initial, k_initial, 1.0, float(parameters[0]), parameters[1:4])
+        projected, depth = _project(points_initial, rt_initial, k_initial, 1.0, parameters)
         if observation_type == "keypoints":
             error_values = np.linalg.norm(projected - observations_initial, axis=2).reshape(-1)
         else:
@@ -410,14 +397,13 @@ def solve_camera_world_alignment(motion_npz_path: str, camera_npz_path: str,
     best_score, projected, depth = candidate_error(result_x)
     if not np.isfinite(result_x).all() or not np.isfinite(best_score):
         raise ValueError("Camera alignment did not converge to a finite positive-depth solution.")
-    yaw = float(result_x[0])
     scale = 1.0
-    translation = result_x[1:4].astype(np.float64)
+    translation = result_x.astype(np.float64)
     if best_score > max(image_size_hw) * 0.15:
         raise ValueError(f"Camera alignment residual is too large: median_observation_error_px={best_score:.2f}")
 
     if observation_type != "keypoints":
-        return CameraWorldAlignment(scale, yaw, translation, best_score, int(indices.size), observation_type)
+        return CameraWorldAlignment(scale, translation, best_score, int(indices.size), observation_type)
 
     # Origin first, then camera trajectory. This repeats the approved 100-step
     # alternating schedule; the actor remains metric and only translation is
@@ -431,11 +417,6 @@ def solve_camera_world_alignment(motion_npz_path: str, camera_npz_path: str,
     rotations = rotations_full[indices]
     reference_centers = original_centers_full[indices].copy()
     centers = reference_centers.copy()
-    rotation_actor_to_vggt = np.asarray((
-        (np.cos(yaw), 0.0, -np.sin(yaw)),
-        (0.0, 1.0, 0.0),
-        (np.sin(yaw), 0.0, np.cos(yaw)),
-    ), dtype=np.float64)
     iteration_points = points
     iteration_observations = observations
     iteration_k = k
@@ -446,7 +427,7 @@ def solve_camera_world_alignment(motion_npz_path: str, camera_npz_path: str,
     def reprojection_errors(selected_centers: np.ndarray, selected_translation: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         projected_points, point_depths = _project(
             iteration_points, make_selected_rt(selected_centers), iteration_k,
-            scale, yaw, selected_translation)
+            scale, selected_translation)
         return np.linalg.norm(projected_points - iteration_observations, axis=2), point_depths
 
     def objective(selected_centers: np.ndarray, selected_translation: np.ndarray) -> float:
@@ -461,7 +442,7 @@ def solve_camera_world_alignment(motion_npz_path: str, camera_npz_path: str,
 
         def translation_residual(candidate_translation: np.ndarray) -> np.ndarray:
             projected_points, _ = _project(
-                iteration_points, current_rt, iteration_k, scale, yaw, candidate_translation)
+                iteration_points, current_rt, iteration_k, scale, candidate_translation)
             return (projected_points - iteration_observations).reshape(-1)
 
         origin_fit = least_squares(
@@ -483,7 +464,7 @@ def solve_camera_world_alignment(motion_npz_path: str, camera_npz_path: str,
                 break
             origin_factor *= 0.5
 
-        world_points = scale * (iteration_points @ rotation_actor_to_vggt.T) + translation[None, None, :]
+        world_points = scale * iteration_points + translation[None, None, :]
         rotation_vggt_to_camera = rotations.transpose(0, 2, 1)
         center_delta = np.zeros_like(centers)
         for frame in range(len(indices)):
@@ -542,7 +523,6 @@ def solve_camera_world_alignment(motion_npz_path: str, camera_npz_path: str,
         raise ValueError(f"Dense camera trajectory residual is too large: median_observation_error_px={median_error:.2f}")
     return CameraWorldAlignment(
         scale,
-        yaw,
         translation.astype(np.float64),
         median_error,
         int(len(indices)),

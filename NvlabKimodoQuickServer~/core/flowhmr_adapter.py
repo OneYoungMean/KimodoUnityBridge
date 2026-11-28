@@ -13,6 +13,7 @@ from typing import Any
 import numpy as np
 
 from core.camera_alignment import (
+    CAMERA_ALIGNMENT_POLICY,
     CameraWorldAlignment,
     solve_camera_world_alignment,
     transform_camera_track_actor_to_unity,
@@ -276,7 +277,7 @@ def flowhmr_npz_to_kmb(npz_path: str | Path, frame_indices: list[int] | None = N
             "origin_definition": "SMPL-X/SMPL-H rest-pose pelvis XZ projection at (0,0), Y-up",
             "camera_transform": "camera-to-world in target actor space",
             "scale": alignment.scale,
-            "yaw_radians": alignment.yaw_radians,
+            "global_rotation_policy": CAMERA_ALIGNMENT_POLICY,
             "translation": alignment.translation.tolist(),
             "actor_to_vggt_matrix": alignment.actor_to_vggt.reshape(-1).tolist(),
             "vggt_to_actor_matrix": alignment.vggt_to_actor.reshape(-1).tolist(),
