@@ -10,7 +10,7 @@ The maintained public commands are:
 
 - Startup and discovery: `server.install`, `kimodo.help` (`server.install` starts an asynchronous project-local installation task and returns `install:<guid>`; poll it with `generation.get`)
 - Scene inputs: commands resolve the active scene and return explicit asset/evidence references
-- Async tasks: `server.install`, `animation.generate`, `pose.fromvideo`, and `pose.frompicture` return a `request_id` for `generation.get`; `generation.cancel` applies only to animation generation
+- Async tasks: `server.install`, `animation.generate`, `genrate_raw`, `pose.fromvideo`, and `pose.frompicture` return a `request_id` for `generation.get`; `generation.cancel` applies to animation generation
 - Analysis/evidence: `animation.analysis`, `pose.analysis`, `pose.fromvideo`, `pose.frompicture`
 - Pose editing: `pose.get`, `pose.set`
 - Asset output: `animation.retarget`
@@ -18,11 +18,11 @@ The maintained public commands are:
 ## Current boundaries
 
 - Commands resolve a scene Humanoid Animator or renderable Mesh directly. A Mesh-only character rejects Humanoid clips, while a Humanoid target retargets a generic clip before appending it. Reference preparation can create and cache a missing Humanoid Avatar for a Generic humanoid Clip embedded in its source model.
-- `animation.generate.output.mode` defaults to `auto`, which chooses the generated Clip representation from the bound character Animator. Explicit modes are `humanoid_muscle`, `character_bone`, and `model_bone`; see the command schema for the exact contract.
+- `animation.generate` uses the flat UI contract (`duration_seconds`, `locomotion_mode`, top-level target arrays, and top-level source Clip fields). `output_mode` defaults to `auto`; explicit modes are `humanoid_muscle`, `character_bone`, and `model_bone`. `genrate_raw` is the separate exact backend replay command; include `attachments_base64` when `generation.get(include_request_json=true)` returns `backend_request_attachments_base64`.
 - Completed Clips are immutable. Corrections, retargets, and generated variants append new Clips rather than replacing an existing Clip.
 - `animation.analysis` accepts one explicit scene Clip and returns structured motion analysis plus a fixed 20-tile SceneView image. Its `camera` object is shared with synchronous `pose.analysis`; both use the active SceneView camera and return image data inline with no request ID. `pose.analysis` previews the same point constraints accepted by `animation.generate`, separately by default or together as opaque poses with `combine=true`.
 - Humanoid `animation.analysis.clip.motion_profile.force_line` measures left/right arm swing balance. It converts each shoulder-to-hand vector into character-root-local sagittal angle, sums absolute frame-to-frame angle deltas over the full Clip and each `phase_track` interval, and reports `imbalance_ratio = abs(left-right) / max(left,right)`. A ratio at or below `0.15` is `balanced`; stationary or incomplete samples return `insufficient_evidence`.
-- Point constraints use explicit `root`, `pose`, and `effector` inputs through `animation.generate.constraints`; the command infers Root2D, FullBody, or Effector after sampling. Pose plus effector is exported as IK-solved FullBody. See [the current constraint contract](plan.md#当前-constraint-契约). Humanoid analysis stores and returns a reusable Root Path consumed through `root_path`; Path Override uses absolute Unity-yaw begin/end angles, preserves measured walking distance unless overridden, and coexists with Loop. The backend applies heading to the composed trajectory and the final reference root tracks while preserving Root XZ positions. Generation and Pose sampling require a valid Humanoid Avatar; Mesh-only characters are analysis-only. There is no standalone root-transform application command.
+- Point targets use top-level `pose_targets`, `root_targets`, and `effector_targets`; same-frame entries are merged and then mapped to Root2D, FullBody, or Effector. Pose plus effector is exported as IK-solved FullBody. See [the current constraint contract](plan.md#当前-constraint-契约). Humanoid analysis stores and returns a reusable Root Path consumed through `root_path`; travel requires exactly one of speed or distance plus both path angles. Loop closure uses the multi-valued `loop_seam` enum array. Generation and Pose sampling require a valid Humanoid Avatar; Mesh-only characters are analysis-only. There is no standalone root-transform application command.
 - `pose.get` creates a new External Pose marker for a Humanoid character. Use its `{track,index}` reference inside a point constraint, preview that constraint with `pose.analysis`, then edit the marker with `pose.set` if needed.
 
 ## Active documentation work
@@ -279,4 +279,4 @@ In/Out and Inside source references can resolve an AnimationClip even when it is
 
 ## Automatic generation output mode (2026-11-19)
 
-`animation.generate.output.mode` now defaults to `auto`. It selects the generated Clip representation from the bound character Animator; explicit choices remain `humanoid_muscle`, `character_bone`, and `model_bone`. This is separate from the TCP motion `output_format` described in the backend protocol section.
+`animation.generate.output_mode` defaults to `auto`. It selects the generated Clip representation from the bound character Animator; explicit choices remain `humanoid_muscle`, `character_bone`, and `model_bone`. This is separate from the TCP motion `output_format` described in the backend protocol section. Exact backend replay uses `genrate_raw`.

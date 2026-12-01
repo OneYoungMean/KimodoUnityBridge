@@ -36,6 +36,7 @@ namespace KimodoUnityBridge.Command
                 [PoseAnalysisCommand] = PoseAnalysis,
                 [RetargetAnimationCommand] = RetargetAnimation,
                 [GenerateAnimationCommand] = GenerateAnimationAsset,
+                [GenerateRawCommand] = GenerateRaw,
                 [PoseGetCommand] = PoseGet,
                 [PoseSetCommand] = PoseSet,
                 [GetGenerationCommand] = GetGeneration,
@@ -100,7 +101,7 @@ namespace KimodoUnityBridge.Command
                     new[] { "Command details include input/output schemas, examples, and applicable shared rules." },
                     new[] { "Overview and command details are read-only; section=models queries the configured generation service." },
                     new[] { "The models section reports current availability and may change with runtime configuration." },
-                    SessionContextCommand, SessionHistoryCommand, GenerateAnimationCommand),
+                    SessionContextCommand, SessionHistoryCommand, GenerateAnimationCommand, GenerateRawCommand),
                 SessionContextCommand => CommandDocumentation(
                     "Read the compact current Session summary directly from the active scene and Timeline; optionally request tagged details or open a Timeline asset.",
                     new[] { "Use returned object references in later commands.", "Set timeline_path to open an Assets/... or Packages/... Timeline. Request characters, clips, timeline, or tasks in details when needed." },
@@ -158,12 +159,19 @@ namespace KimodoUnityBridge.Command
                     new[] { "Source and target resolve to supported scene characters from session.context." },
                     SessionContextCommand, AnimationAnalysisCommand),
                 GenerateAnimationCommand => CommandDocumentation(
-                    "Submit one animation generation request for a character in the current scene context.",
-                    new[] { "Describe one semantic action in prompt, or supply raw_instruction.role=generate with the exact JSON returned by generation.get(include_request_json=true).", "Use structured fields for exact pose, root, effector, duration, trajectory, loop, and Clip-window requirements; see kimodo.help(section=constraints) for constraint selection.", "Use point constraints and source Clip windows as documented in kimodo.help(section=constraints).", "Use wait_seconds for cooperative Editor waiting; generation.get continues a running task." },
+                    "Submit one flat UI-oriented animation generation request for a character in the current scene context.",
+                    new[] { "Provide character, prompt, duration_seconds, and locomotion_mode. Use top-level pose_targets, root_targets, and effector_targets for hard targets.", "Travel requires exactly one of speed_mps or distance_m and both path angle fields; generation derives the missing distance when speed is supplied.", "Use in_source_clip/out_source_clip/inside_source_clip for source Clip context and loop_seam for explicit closure channels.", "Use wait_seconds for cooperative Editor waiting; raw backend replay is provided by genrate_raw." },
                     new[] { "The accepted response contains request_id, status, preflight check results, and warnings. Command generation blocks root speed above 7 m/s or root acceleration above 10 m/s² because the model may otherwise change the requested timing. UI generation keeps these values as non-blocking diagnostics. Use the returned preflight diagnostics to assess pose/effector constraints; use pose.analysis when measured sampled joint positions are needed.", "On completion, generation.get returns Clip metadata, asset path, animation_id, generation diagnostics, and post_analysis.analysis_path when analysis is enabled. Set analyze=false to omit the post-generation analysis pass." },
                     new[] { "A completed result is appended as a Timeline Clip; existing completed Clips are retained." },
                     new[] { "Map explicit path and direction requirements to supported trajectory fields; use confirmed scene/analysis evidence to resolve details the prompt leaves unspecified. Leave other optional fields at their schema defaults.", "analyze controls the full post-generation animation.analysis pass and defaults to true.", "Command checks validate supported request boundaries. Evaluate semantic and artistic quality with the task's acceptance criteria and analysis evidence." },
-                    SessionContextCommand, PoseGetCommand, GetGenerationCommand, CancelGenerationCommand, AnimationAnalysisCommand),
+                    SessionContextCommand, PoseGetCommand, GetGenerationCommand, CancelGenerationCommand, AnimationAnalysisCommand, GenerateRawCommand),
+                GenerateRawCommand => CommandDocumentation(
+                    "Replay a captured backend generation request without mixing it with the public generation fields.",
+                    new[] { "Pass character and the exact request_json returned by generation.get(include_request_json=true).", "Use this only for deterministic backend payload replay; ordinary generation options belong to animation.generate." },
+                    new[] { "Returns the same request_id and lifecycle shape as animation.generate." },
+                    new[] { "Appends the replayed result as a Timeline Clip." },
+                    new[] { "The captured request is sent as-is after validating that it is a generate payload." },
+                    SessionContextCommand, GetGenerationCommand, GenerateAnimationCommand),
                 PoseGetCommand => CommandDocumentation(
                     "Materialize an External Pose from a Timeline frame, the current scene Animator pose, or the Avatar skeleton rest pose.",
                     new[] { "For an animation frame, pass its absolute Timeline-global frame at 60 FPS.", "Inspect the returned Pose and confirm its role before using its {track,index} reference as a generation constraint." },
@@ -187,7 +195,7 @@ namespace KimodoUnityBridge.Command
                     InstallServerCommand, GenerateAnimationCommand, CancelGenerationCommand),
                 PoseFromMediaCommand => CommandDocumentation(
                     "Use when a local video or still image should be converted by FlowHMR into SMPL-H KMB motion.",
-                    new[] { "Pass an absolute media_path readable by QuickServer and a Timeline character name or object_ref. Supported video formats are MP4, MOV, M4V, AVI, MKV, and WEBM; supported image formats are PNG, JPG, and JPEG; maximum file size is 2 GiB.", "The media type is inferred from the extension. A still image produces a one-frame pose; a video produces a full motion sequence.", "Set enable_camera=true for video only to run the dynamic VGGT camera path; this requires exactly one enabled scene Camera tagged MainCamera. The default false path uses the lighter static-camera route.", "The command returns status=accepted and a request_id for continued progress tracking through generation.get. FlowHMR automatically selects the tracked performer." },
+                    new[] { "Pass an absolute media_path readable by QuickServer and a Timeline character name or object_ref. Supported video formats are MP4, MOV, M4V, AVI, MKV, and WEBM; supported image formats are PNG, JPG, and JPEG; maximum file size is 2 GiB.", "The media type is inferred from the extension. A still image produces a one-frame pose; a video produces a full motion sequence.", "Set enable_camera=true for video only to run the dynamic VGGT camera path; this requires exactly one enabled scene Camera tagged MainCamera. The default false path uses the lighter static-camera route.", "Set simulate_free_vram_gb when another GPU workload is active to select a conservative VGGT/SAM sampling profile; omit it to use automatic free-VRAM detection.", "The command returns status=accepted and a request_id for continued progress tracking through generation.get. FlowHMR automatically selects the tracked performer." },
                     new[] { "A completed request returns a new-format KMB with FlowHMR's 30 FPS pose samples; source_frame_count reports the original media frame count. global_time_seconds is required and supplies each sample's source-timeline time; Unity uses it for non-uniform AnimationClip key times and full source-duration playback. frame_timestamps_seconds remains diagnostic metadata.", "Video KMBs include human_detection, which records actual detector hits per FlowHMR sample. Unity holds the nearest valid pose for samples without a hit; when the mask has no hits, Unity preserves the raw FlowHMR sample frames for diagnostic import and generation.get reports completed_with_detection_failure with the zero hit count, selected track id, and detected range when available.", "For video with enable_camera=true, the KMB includes a CameraTrack and Unity reuses one FlowHMR Camera track bound to MainCamera; each imported camera segment uses the same source-timeline times." },
                     new[] { "The target Avatar always comes from the Timeline binding Animator; the source SMPL-H conversion Avatar is internal." },
                     new[] { "FlowHMR code is in vendor/FlowHMR; downloadable and licensed model files are stored under models/FlowHMR. The dedicated FlowHMR Python environment remains separate from QuickServer's environment." },
@@ -222,7 +230,7 @@ namespace KimodoUnityBridge.Command
                 AnimationAnalysisCommand or PoseAnalysisCommand => new[] { "scene_references", "frame_coordinates", "evidence", "operation_scope" },
                 ClipInspectCommand or ClipSettingsSetCommand or SessionClearCommand => new[] { "operation_scope" },
                 RetargetAnimationCommand or PoseSetCommand => new[] { "scene_references", "operation_scope" },
-                GenerateAnimationCommand => new[] { "scene_references", "job_lifecycle", "frame_coordinates", "evidence", "operation_scope" },
+                GenerateAnimationCommand or GenerateRawCommand => new[] { "scene_references", "job_lifecycle", "frame_coordinates", "evidence", "operation_scope" },
                 PoseGetCommand => new[] { "scene_references", "frame_coordinates", "operation_scope" },
                 PoseFromMediaCommand => new[] { "job_lifecycle", "operation_scope" },
                 _ => Array.Empty<string>()
@@ -236,7 +244,7 @@ namespace KimodoUnityBridge.Command
             {
                 new JObject { ["id"] = "scene_references", ["guidance"] = "Use session.context as the source for active-scene character, Clip, Timeline, and object references. Pass returned handles to later commands." },
                 new JObject { ["id"] = "job_lifecycle", ["guidance"] = "Submission commands return request_id and status. Pass request_id to generation.get for progress and results; submission calls support cooperative Editor waiting, and generation.get waits at most 10 seconds per call." },
-                new JObject { ["id"] = "frame_coordinates", ["guidance"] = "Frame positions use absolute Timeline coordinates at 60 FPS. duration_frames_60 values express 60 FPS durations; generation input duration_frames is documented separately." },
+                new JObject { ["id"] = "frame_coordinates", ["guidance"] = "Frame positions use absolute Timeline coordinates at 60 FPS. duration_frames_60 values express 60 FPS durations; animation.generate accepts duration_seconds and converts it at the command boundary." },
                 new JObject { ["id"] = "evidence", ["guidance"] = "Use structured result fields for measurements and returned images for visual observations. Use temporal analysis results for motion properties across time." },
                 new JObject { ["id"] = "operation_scope", ["guidance"] = "Use each command's named target and scene_effects as its operation scope; the result describes changes made by that call." }
             };
@@ -294,10 +302,10 @@ namespace KimodoUnityBridge.Command
                 ClipInspectCommand or ClipSettingsSetCommand => new[] { "clip", "path", "duration_seconds", "clip_frame_rate", "loop_time", "keep_original_position_xz", "keep_original_position_y", "keep_original_orientation", "root_motion_enabled", "root_motion_curves", "root_displacement_xz_m", "root_displacement_xz", "derived_speed_mps", "rig_type", "curve_count", "consumers" },
                 PoseAnalysisCommand => new[] { "image_path", "width", "height", "combine", "constraints" },
                 RetargetAnimationCommand => new[] { "retargeted", "source_character", "character", "animation" },
-                GenerateAnimationCommand => new[] { "request_id", "status", "check", "warnings", "wait_seconds" },
+                GenerateAnimationCommand or GenerateRawCommand => new[] { "request_id", "status", "check", "warnings", "wait_seconds", "duration_seconds", "duration_frames_60", "locomotion" },
                 PoseGetCommand => new[] { "pose", "source", "character_root", "data" },
                 PoseSetCommand => new[] { "pose", "data" },
-                GetGenerationCommand => new[] { "request_id", "status", "stage", "message", "started_at_utc", "estimated_completion_utc", "eta_seconds", "progress_current", "progress_total", "progress_rate", "backend_progress", "waited_seconds", "poll_after_seconds", "runtime_root", "runtime_version", "install_mode", "server_connected", "clip", "clip_settings", "animation_id", "seed", "analysis", "post_analysis", "source_type", "skeleton", "fps", "source_fps", "source_frame_count", "frame_count", "source_duration_seconds", "frame_timestamps_seconds", "global_time_seconds_length", "tracking_frame_range", "flowhmr_status", "recognition_status", "kmb_status", "unity_import_status", "human_detection_count", "human_detection_length", "human_detection_track_id", "human_detection_frame_range", "output_format", "kmb", "kmb_attachments", "kmb_payload_base64", "kmb_frame_count", "byte_length", "constraint_loss", "inout_sampling", "target_alive", "backend_request_json" },
+                GetGenerationCommand => new[] { "request_id", "status", "stage", "message", "started_at_utc", "estimated_completion_utc", "eta_seconds", "progress_current", "progress_total", "progress_rate", "backend_progress", "waited_seconds", "poll_after_seconds", "runtime_root", "runtime_version", "install_mode", "server_connected", "clip", "clip_settings", "animation_id", "seed", "analysis", "post_analysis", "source_type", "skeleton", "fps", "source_fps", "source_frame_count", "frame_count", "source_duration_seconds", "frame_timestamps_seconds", "global_time_seconds_length", "tracking_frame_range", "flowhmr_status", "recognition_status", "kmb_status", "unity_import_status", "human_detection_count", "human_detection_length", "human_detection_track_id", "human_detection_frame_range", "output_format", "kmb", "kmb_attachments", "kmb_payload_base64", "kmb_frame_count", "byte_length", "constraint_loss", "inout_sampling", "target_alive", "backend_request_json", "backend_request_attachments_base64" },
                 CancelGenerationCommand => new[] { "request_id", "status", "stage", "message", "canceled", "clip" },
                 SessionClearCommand => new[] { "cleared", "name", "destroyed_context_count", "recreated_on_next_command" },
                 _ => Array.Empty<string>()
@@ -566,6 +574,8 @@ namespace KimodoUnityBridge.Command
                 }
                 case "backend_request_json":
                     return new JObject { ["oneOf"] = new JArray(ObjectSchema(), new JObject { ["type"] = "string" }) };
+                case "backend_request_attachments_base64":
+                    return new JObject { ["type"] = "string", ["description"] = "Base64-encoded binary request attachments paired with backend_request_json for exact genrate_raw replay." };
                 case "pose_parameterization": case "coordinate_spaces":
                     return ObjectSchema();
                 case "pose": return ObjectSchema("track", "index");
@@ -853,6 +863,127 @@ namespace KimodoUnityBridge.Command
             return new PropertyDefinition("wait_seconds", schema, false);
         }
 
+        private static JObject AnimationGenerateSchema()
+        {
+            JObject poseTarget = AnimationPoseTargetSchema();
+            JObject rootTarget = AnimationRootTargetSchema();
+            JObject effector = AnimationEffectorTargetSchema();
+            JObject sourceClip = new JObject { ["type"] = "string", ["description"] = "Source AnimationClip name, path, GUID, or GlobalObjectId." };
+            JObject seam = new JObject
+            {
+                ["type"] = "array", ["minItems"] = 1, ["uniqueItems"] = true,
+                ["items"] = new JObject { ["type"] = "string", ["enum"] = new JArray("pose", "positionXYZ", "RotationY") },
+                ["description"] = "Loop closure channels. pose closes body pose; positionXYZ closes root position; RotationY closes root yaw."
+            };
+            return Properties(
+                Required("character", "string", "Scene character name or object_ref from session.context."),
+                Required("prompt", "string", "Short semantic description of one action."),
+                new PropertyDefinition("duration_seconds", new JObject
+                {
+                    ["type"] = "number", ["minimum"] = 0.0166667,
+                    ["description"] = "Requested Clip duration in seconds; converted to 60 FPS command frames."
+                }, true),
+                new PropertyDefinition("locomotion_mode", new JObject
+                {
+                    ["type"] = "string", ["enum"] = new JArray("in_place", "travel"),
+                    ["description"] = "Whether the generated root stays in place or travels along a path."
+                }, true),
+                new PropertyDefinition("speed_mps", new JObject { ["type"] = "number", ["minimum"] = 0 }, false),
+                new PropertyDefinition("distance_m", new JObject { ["type"] = "number", ["minimum"] = 0 }, false),
+                new PropertyDefinition("path_start_angle_degrees", new JObject { ["type"] = "number" }, false),
+                new PropertyDefinition("path_end_angle_degrees", new JObject { ["type"] = "number" }, false),
+                new PropertyDefinition("heading_degrees", new JObject { ["type"] = "number" }, false),
+                new PropertyDefinition("loop_enabled", new JObject { ["type"] = "boolean", ["default"] = false }, false),
+                new PropertyDefinition("loop_window_frames", new JObject { ["type"] = "integer", ["minimum"] = 1, ["default"] = 30 }, false),
+                new PropertyDefinition("loop_sample_count", new JObject { ["type"] = "integer", ["minimum"] = 1, ["default"] = 2 }, false),
+                new PropertyDefinition("loop_seam", seam, false),
+                new PropertyDefinition("pose_targets", new JObject { ["type"] = "array", ["items"] = poseTarget }, false),
+                new PropertyDefinition("root_targets", new JObject { ["type"] = "array", ["items"] = rootTarget }, false),
+                new PropertyDefinition("effector_targets", new JObject { ["type"] = "array", ["items"] = effector }, false),
+                new PropertyDefinition("in_source_clip", sourceClip.DeepClone() as JObject, false),
+                new PropertyDefinition("in_window_frames", new JObject { ["type"] = "integer", ["minimum"] = 1, ["default"] = 1 }, false),
+                new PropertyDefinition("in_sample_count", new JObject { ["type"] = "integer", ["minimum"] = 1, ["default"] = 1 }, false),
+                new PropertyDefinition("in_post_apply", new JObject { ["type"] = "boolean", ["default"] = false }, false),
+                new PropertyDefinition("out_source_clip", sourceClip.DeepClone() as JObject, false),
+                new PropertyDefinition("out_window_frames", new JObject { ["type"] = "integer", ["minimum"] = 1, ["default"] = 1 }, false),
+                new PropertyDefinition("out_sample_count", new JObject { ["type"] = "integer", ["minimum"] = 1, ["default"] = 1 }, false),
+                new PropertyDefinition("out_post_apply", new JObject { ["type"] = "boolean", ["default"] = false }, false),
+                new PropertyDefinition("inside_source_clip", sourceClip.DeepClone() as JObject, false),
+                new PropertyDefinition("inside_sampling_mode", new JObject { ["type"] = "string", ["enum"] = new JArray("uniform", "foot_exchange", "mixed"), ["default"] = "uniform" }, false),
+                new PropertyDefinition("inside_sample_count", new JObject { ["type"] = "integer", ["minimum"] = 1, ["default"] = 2 }, false),
+                new PropertyDefinition("inside_post_apply", new JObject { ["type"] = "boolean", ["default"] = false }, false),
+                new PropertyDefinition("root_path", PoseReferenceSchema(), false),
+                new PropertyDefinition("root_path_frame", new JObject { ["type"] = "integer", ["minimum"] = 0, ["default"] = 0 }, false),
+                new PropertyDefinition("model", new JObject { ["type"] = "string" }, false),
+                new PropertyDefinition("text_encoder", new JObject { ["type"] = "string", ["enum"] = new JArray("high_performance", "high_precision") }, false),
+                new PropertyDefinition("seed", new JObject { ["type"] = "integer" }, false),
+                new PropertyDefinition("diffusion_steps", new JObject { ["type"] = "integer", ["minimum"] = 1 }, false),
+                new PropertyDefinition("output_mode", new JObject { ["type"] = "string", ["enum"] = new JArray("auto", "humanoid_muscle", "character_bone", "model_bone"), ["default"] = "auto" }, false),
+                Optional("output_folder", "string", "Project-relative output folder under Assets."),
+                Optional("output_name", "string", "Generated AnimationClip asset name without extension."),
+                new PropertyDefinition("analyze", new JObject { ["type"] = "boolean", ["default"] = true }, false),
+                WaitSecondsProperty(10.0, allowAboveLimit: true));
+        }
+
+        private static JObject AnimationPoseTargetSchema()
+        {
+            return new JObject
+            {
+                ["type"] = "object", ["additionalProperties"] = false,
+                ["properties"] = new JObject
+                {
+                    ["frame"] = new JObject { ["type"] = "integer", ["minimum"] = 0 },
+                    ["track"] = new JObject { ["type"] = "string" },
+                    ["index"] = new JObject { ["type"] = "integer", ["minimum"] = 0 },
+                    ["anchor"] = new JObject { ["type"] = "string", ["enum"] = new JArray("body") }
+                },
+                ["required"] = new JArray("frame", "track", "index")
+            };
+        }
+
+        private static JObject PoseAnalysisInputSchema(params PropertyDefinition[] definitions)
+        {
+            JObject schema = Properties(definitions);
+            schema["anyOf"] = new JArray(
+                new JObject { ["required"] = new JArray("pose_targets") },
+                new JObject { ["required"] = new JArray("root_targets") },
+                new JObject { ["required"] = new JArray("effector_targets") });
+            return schema;
+        }
+
+        private static JObject AnimationRootTargetSchema()
+        {
+            return new JObject
+            {
+                ["type"] = "object", ["additionalProperties"] = false,
+                ["properties"] = new JObject
+                {
+                    ["frame"] = new JObject { ["type"] = "integer", ["minimum"] = 0 },
+                    ["position"] = new JObject { ["type"] = "array", ["minItems"] = 3, ["maxItems"] = 3, ["items"] = new JObject { ["type"] = "number" } },
+                    ["rotation"] = new JObject { ["type"] = "array", ["minItems"] = 3, ["maxItems"] = 3, ["items"] = new JObject { ["type"] = "number" } }
+                },
+                ["required"] = new JArray("frame"),
+                ["anyOf"] = new JArray(new JObject { ["required"] = new JArray("position") }, new JObject { ["required"] = new JArray("rotation") })
+            };
+        }
+
+        private static JObject AnimationEffectorTargetSchema()
+        {
+            return new JObject
+            {
+                ["type"] = "object", ["additionalProperties"] = false,
+                ["properties"] = new JObject
+                {
+                    ["frame"] = new JObject { ["type"] = "integer", ["minimum"] = 0 },
+                    ["joint"] = new JObject { ["type"] = "string", ["enum"] = new JArray("left_hand", "right_hand", "left_foot", "right_foot") },
+                    ["position"] = new JObject { ["type"] = "array", ["minItems"] = 3, ["maxItems"] = 3, ["items"] = new JObject { ["type"] = "number" } },
+                    ["rotation"] = new JObject { ["type"] = "array", ["minItems"] = 3, ["maxItems"] = 3, ["items"] = new JObject { ["type"] = "number" } }
+                },
+                ["required"] = new JArray("frame", "joint"),
+                ["anyOf"] = new JArray(new JObject { ["required"] = new JArray("position") }, new JObject { ["required"] = new JArray("rotation") })
+            };
+        }
+
         private static PropertyDefinition OptionalLoop()
         {
             JObject axis = new JObject
@@ -1025,7 +1156,7 @@ namespace KimodoUnityBridge.Command
                     ["effector"] = effectors.DeepClone()
                 },
                 ["required"] = new JArray("frame"),
-                ["description"] = "Use the explicit External Pose, or the Avatar skeleton rest pose when pose is omitted. Select the point mode from root, pose, and effector inputs, then overlay data. root is Root2D; pose with optional root/effector is FullBody after IK; root with effector is Effector. Transforms accept position and/or Euler rotation; omitted channels retain sampled values.",
+                ["description"] = "Internal point constraints are built by merging the public pose_targets, root_targets, and effector_targets arrays by frame. Conflicting same-frame channels are rejected before sampling.",
                 ["oneOf"] = new JArray(
                     new JObject { ["required"] = new JArray("pose") },
                     new JObject { ["required"] = new JArray("root", "effector"),
@@ -1356,16 +1487,19 @@ namespace KimodoUnityBridge.Command
             public JobRecord(
                 UnityEngine.Object target,
                 KimodoEditorGenerationJobSession session,
-                TimelineGenerationTrace timelineGenerationTrace)
+                TimelineGenerationTrace timelineGenerationTrace,
+                string command)
             {
                 Target = target;
                 Session = session;
                 TimelineGenerationTrace = timelineGenerationTrace;
+                Command = string.IsNullOrWhiteSpace(command) ? GenerateAnimationCommand : command;
             }
 
             public UnityEngine.Object Target { get; }
             public KimodoEditorGenerationJobSession Session { get; }
             public TimelineGenerationTrace TimelineGenerationTrace { get; }
+            public string Command { get; }
         }
 
         private sealed class CommandException : InvalidOperationException

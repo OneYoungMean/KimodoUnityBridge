@@ -127,7 +127,7 @@ namespace KimodoUnityBridge.Command
 
         internal static void RecordCommandHistory(string command, JObject input, JObject response)
         {
-            if (command != GenerateAnimationCommand && command != RetargetAnimationCommand &&
+            if (command != GenerateAnimationCommand && command != GenerateRawCommand && command != RetargetAnimationCommand &&
                 command != AnimationAnalysisCommand && command != PoseFromMediaCommand)
                 return;
             try
@@ -135,7 +135,7 @@ namespace KimodoUnityBridge.Command
                 TimelineSessionRecord session = BuildTimelineSessionView(SceneManager.GetActiveScene()) ?? GetOrCreateSession();
                 EnsureSessionHistoryHeader(session);
                 string requestId = response?.Value<string>("request_id");
-                bool accepted = (command == GenerateAnimationCommand || command == PoseFromMediaCommand) &&
+                bool accepted = (command == GenerateAnimationCommand || command == GenerateRawCommand || command == PoseFromMediaCommand) &&
                     (string.Equals(response?.Value<string>("status"), "accepted", StringComparison.OrdinalIgnoreCase) ||
                      string.Equals(response?.Value<string>("status"), "running", StringComparison.OrdinalIgnoreCase)) &&
                     !string.IsNullOrWhiteSpace(requestId);
@@ -235,6 +235,14 @@ namespace KimodoUnityBridge.Command
 
         internal static void RecordGenerationTerminalHistory(TimelineSessionRecord session, JObject response)
         {
+            RecordGenerationTerminalHistory(session, response, null);
+        }
+
+        internal static void RecordGenerationTerminalHistory(
+            TimelineSessionRecord session,
+            JObject response,
+            string command)
+        {
             if (session == null || response == null) return;
             string status = response.Value<string>("status");
             if (!IsTerminalStatus(status)) return;
@@ -257,12 +265,17 @@ namespace KimodoUnityBridge.Command
                     long operationSeq = accepted?.Value<long?>("operation_seq") ?? entries
                         .Where(entry => entry.Value<long?>("operation_seq").HasValue)
                         .Select(entry => entry.Value<long>("operation_seq")).DefaultIfEmpty(0L).Max() + 1L;
+                    string effectiveCommand = string.IsNullOrWhiteSpace(command)
+                        ? accepted?.Value<string>("command")
+                        : command;
+                    if (string.IsNullOrWhiteSpace(effectiveCommand))
+                        effectiveCommand = GenerateAnimationCommand;
                     AppendJsonLine(path, new JObject
                     {
                         ["event"] = "operation.terminal",
                         ["operation_seq"] = operationSeq,
                         ["operation_id"] = requestId,
-                        ["command"] = GenerateAnimationCommand,
+                        ["command"] = effectiveCommand,
                         ["created_at_utc"] = DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture),
                         ["session_id"] = session.Id.ToString("D"),
                         ["response"] = response.DeepClone()

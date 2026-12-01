@@ -588,7 +588,7 @@ namespace KimodoUnityBridge.Command.Tests
             }
 
             JObject generate = definitions["tools"].Values<JObject>().Single(c => c.Value<string>("name") == "animation.generate");
-            Assert.That(generate["inputSchema"]?["properties"]?["prompt"]?.Value<string>("description"), Does.Contain("25 words or fewer"));
+            Assert.That(generate["inputSchema"]?["properties"]?["prompt"]?.Value<string>("description"), Does.Contain("Short semantic"));
 
             var constraintManual = JObject.Parse(command_dispatcher.Invoke("kimodo.help", "{\"section\":\"constraints\"}"));
             var constraintTypes = constraintManual["constraints"].Values<JObject>().ToArray();
@@ -604,8 +604,12 @@ namespace KimodoUnityBridge.Command.Tests
             JObject manual = JObject.Parse(command_dispatcher.Invoke(
                 "kimodo.help", new JObject { ["command"] = "pose.analysis" }.ToString()))["manual"] as JObject;
             Assert.That(manual, Is.Not.Null);
-            Assert.That(manual["inputSchema"]?["required"]?.Values<string>(), Does.Contain("constraints"));
-            Assert.That(manual["inputSchema"]?["properties"]?["constraints"]?["minItems"]?.Value<int>(), Is.EqualTo(1));
+            Assert.That(manual["inputSchema"]?["required"]?.Values<string>(), Does.Contain("character"));
+            Assert.That(manual["inputSchema"]?["properties"]?["constraints"], Is.Null);
+            Assert.That(manual["inputSchema"]?["properties"]?["pose_targets"], Is.Not.Null);
+            Assert.That(manual["inputSchema"]?["properties"]?["root_targets"], Is.Not.Null);
+            Assert.That(manual["inputSchema"]?["properties"]?["effector_targets"], Is.Not.Null);
+            Assert.That(manual["inputSchema"]?["anyOf"]?.Values<JObject>().Count(), Is.EqualTo(3));
             Assert.That(manual["inputSchema"]?["properties"]?["combine"]?["default"]?.Value<bool>(), Is.False);
             Assert.That(manual["outputSchema"]?["properties"]?["request_id"], Is.Null);
             Assert.That(string.Join(" ", manual["documentation"]?["result_notes"]?.Values<string>() ?? Enumerable.Empty<string>()), Does.Contain("synchronous").IgnoreCase);

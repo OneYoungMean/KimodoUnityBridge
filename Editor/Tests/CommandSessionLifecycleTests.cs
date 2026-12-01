@@ -805,15 +805,17 @@ namespace KimodoUnityBridge.Command.Tests
                 }
 
                 const string asyncRequestId = "async-history-fixture";
-                command_context.RecordCommandHistory(command_context.GenerateAnimationCommand,
-                    new JObject { ["prompt"] = "fixture async generation" },
+                command_context.RecordCommandHistory(command_context.GenerateRawCommand,
+                    new JObject { ["character"] = "fixture", ["request_json"] = "{\"cmd\":\"generate\"}" },
                     new JObject { ["ok"] = true, ["request_id"] = asyncRequestId, ["status"] = "accepted" });
                 Type contextType = typeof(command_context);
                 MethodInfo buildView = contextType.GetMethod("BuildTimelineSessionView", BindingFlags.Static | BindingFlags.NonPublic);
                 object currentSession = buildView.Invoke(null, new object[] { SceneManager.GetActiveScene() });
-                MethodInfo recordTerminal = contextType.GetMethod("RecordGenerationTerminalHistory", BindingFlags.Static | BindingFlags.NonPublic);
+                MethodInfo recordTerminal = contextType.GetMethod("RecordGenerationTerminalHistory", BindingFlags.Static | BindingFlags.NonPublic,
+                    null, new[] { currentSession.GetType(), typeof(JObject), typeof(string) }, null);
                 recordTerminal.Invoke(null, new object[] { currentSession,
-                    new JObject { ["request_id"] = asyncRequestId, ["status"] = "completed", ["clip"] = new JObject { ["name"] = "fixture" } } });
+                    new JObject { ["request_id"] = asyncRequestId, ["status"] = "completed", ["clip"] = new JObject { ["name"] = "fixture" } },
+                    command_context.GenerateRawCommand });
 
                 JObject latest = JObject.Parse(command_dispatcher.Invoke("session.history", "{}"));
                 JArray latestOperations = latest["history"]?["operations"] as JArray;
@@ -837,7 +839,8 @@ namespace KimodoUnityBridge.Command.Tests
                 JObject asyncOperation = JObject.Parse(command_dispatcher.Invoke(
                     "session.history", "{'historybegin':24,'historyend':24}"))["history"]?["operations"]?.First as JObject;
                 Assert.That(asyncOperation?.Value<string>("status"), Is.EqualTo("completed"));
-                Assert.That(asyncOperation?["input"]?["prompt"]?.Value<string>(), Is.EqualTo("fixture async generation"));
+                Assert.That(asyncOperation?.Value<string>("command"), Is.EqualTo(command_context.GenerateRawCommand));
+                Assert.That(asyncOperation?["input"]?["request_json"]?.Value<string>(), Is.EqualTo("{\"cmd\":\"generate\"}"));
                 Assert.That(asyncOperation?["accepted"]?["status"]?.Value<string>(), Is.EqualTo("accepted"));
                 Assert.That(asyncOperation?["response"]?["status"]?.Value<string>(), Is.EqualTo("completed"));
 

@@ -26,8 +26,11 @@ namespace KimodoUnityBridge.Command
         private static string PoseAnalysis(JObject arguments)
         {
             TimelineSessionRecord session = RequireCurrentTimelineSession();
-            JArray constraintsArg = arguments["constraints"] as JArray
-                ?? throw new InvalidOperationException("constraints must be an array.");
+            JArray constraintsArg = arguments["constraints"] as JArray;
+            if (constraintsArg == null)
+                constraintsArg = MergeFlatTargets(arguments);
+            if (constraintsArg == null || constraintsArg.Count == 0)
+                throw new InvalidOperationException("pose.analysis requires pose_targets, root_targets, or effector_targets.");
             bool combine = arguments.Value<bool?>("combine") ?? false;
             if (constraintsArg.Count == 0)
                 throw new InvalidOperationException("constraints must contain at least one point constraint.");

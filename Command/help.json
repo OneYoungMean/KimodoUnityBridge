@@ -27,7 +27,8 @@
         "related_commands": [
           "session.context",
           "session.history",
-          "animation.generate"
+          "animation.generate",
+          "genrate_raw"
         ]
       },
       "inputSchema": {
@@ -650,9 +651,9 @@
       "name": "animation.analysis",
       "description": "Analyze one scene character's AnimationClip reference and render structured motion measurements with a 20-tile SceneView image. References may be a loaded Clip name, an Assets/Packages path, an AssetDatabase GUID, or a Unity GlobalObjectId. An external Clip is added to that character's Kimodo Timeline for analysis; the source asset remains unchanged.",
       "documentation": {
-        "when_to_use": "Analyze one AnimationClip reference and produce structured motion data with a 20-tile SceneView image. The reference may be a loaded Clip name, an Assets/Packages path, an AssetDatabase GUID, or a Unity GlobalObjectId.",
+        "when_to_use": "Analyze one loaded animation Clip and produce structured motion data with a 20-tile SceneView image.",
         "behavior": [
-          "Select a scene character and one AnimationClip reference; use one call per Clip.",
+          "Select a scene character and one Clip reference; use a loaded name, an Assets/Packages path, an AssetDatabase GUID, or a Unity GlobalObjectId. Use one call per Clip.",
           "Inspect returned pictures for visual observations and structured fields for measurements."
         ],
         "result_notes": [
@@ -1661,9 +1662,8 @@
             "type": "string",
             "description": "Scene character that will receive the constraints in animation.generate."
           },
-          "constraints": {
+          "pose_targets": {
             "type": "array",
-            "description": "Point constraints to preview through pose.analysis before submitting the same payload to animation.generate.",
             "items": {
               "type": "object",
               "additionalProperties": false,
@@ -1672,157 +1672,124 @@
                   "type": "integer",
                   "minimum": 0
                 },
-                "pose": {
-                  "type": "object",
-                  "description": "External Pose slot in the current scene context.",
-                  "additionalProperties": false,
-                  "properties": {
-                    "track": {
-                      "type": "string"
-                    },
-                    "index": {
-                      "type": "integer",
-                      "minimum": 0
-                    }
-                  },
-                  "required": [
-                    "track",
-                    "index"
-                  ]
+                "track": {
+                  "type": "string"
                 },
-                "root": {
-                  "type": "object",
-                  "additionalProperties": false,
-                  "properties": {
-                    "position": {
-                      "type": "array",
-                      "minItems": 3,
-                      "maxItems": 3,
-                      "items": {
-                        "type": "number"
-                      },
-                      "description": "World-space target position [x,y,z]. Omitted channels retain sampled values."
-                    },
-                    "rotation": {
-                      "type": "array",
-                      "minItems": 3,
-                      "maxItems": 3,
-                      "items": {
-                        "type": "number"
-                      },
-                      "description": "Rotation in Euler degrees [x,y,z], converted with Unity Quaternion.Euler. Omitted channels retain sampled values."
-                    }
-                  },
-                  "anyOf": [
-                    {
-                      "required": [
-                        "position"
-                      ]
-                    },
-                    {
-                      "required": [
-                        "rotation"
-                      ]
-                    }
-                  ]
+                "index": {
+                  "type": "integer",
+                  "minimum": 0
                 },
-                "effector": {
+                "anchor": {
+                  "type": "string",
+                  "enum": [
+                    "body"
+                  ]
+                }
+              },
+              "required": [
+                "frame",
+                "track",
+                "index"
+              ]
+            }
+          },
+          "root_targets": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "frame": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "position": {
                   "type": "array",
-                  "minItems": 1,
+                  "minItems": 3,
+                  "maxItems": 3,
                   "items": {
-                    "type": "object",
-                    "additionalProperties": false,
-                    "properties": {
-                      "joint": {
-                        "type": "string",
-                        "enum": [
-                          "left_hand",
-                          "right_hand",
-                          "left_foot",
-                          "right_foot"
-                        ]
-                      },
-                      "position": {
-                        "type": "array",
-                        "minItems": 3,
-                        "maxItems": 3,
-                        "items": {
-                          "type": "number"
-                        },
-                        "description": "World-space target position [x,y,z]. Omitted channels retain sampled values."
-                      },
-                      "rotation": {
-                        "type": "array",
-                        "minItems": 3,
-                        "maxItems": 3,
-                        "items": {
-                          "type": "number"
-                        },
-                        "description": "Rotation in Euler degrees [x,y,z], converted with Unity Quaternion.Euler. Omitted channels retain sampled values."
-                      }
-                    },
-                    "required": [
-                      "joint"
-                    ],
-                    "anyOf": [
-                      {
-                        "required": [
-                          "position"
-                        ]
-                      },
-                      {
-                        "required": [
-                          "rotation"
-                        ]
-                      }
-                    ]
-                  },
-                  "description": "World-space targets for one or more hands or feet. Each item names a joint and supplies position and/or Euler rotation."
+                    "type": "number"
+                  }
+                },
+                "rotation": {
+                  "type": "array",
+                  "minItems": 3,
+                  "maxItems": 3,
+                  "items": {
+                    "type": "number"
+                  }
                 }
               },
               "required": [
                 "frame"
               ],
-              "description": "Use the explicit External Pose, or the Avatar skeleton rest pose when pose is omitted. Select the point mode from root, pose, and effector inputs, then overlay data. root is Root2D; pose with optional root/effector is FullBody after IK; root with effector is Effector. Transforms accept position and/or Euler rotation; omitted channels retain sampled values.",
-              "oneOf": [
+              "anyOf": [
                 {
                   "required": [
-                    "pose"
+                    "position"
                   ]
                 },
                 {
                   "required": [
-                    "root",
-                    "effector"
-                  ],
-                  "not": {
-                    "required": [
-                      "pose"
-                    ]
+                    "rotation"
+                  ]
+                }
+              ]
+            }
+          },
+          "effector_targets": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "frame": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "joint": {
+                  "type": "string",
+                  "enum": [
+                    "left_hand",
+                    "right_hand",
+                    "left_foot",
+                    "right_foot"
+                  ]
+                },
+                "position": {
+                  "type": "array",
+                  "minItems": 3,
+                  "maxItems": 3,
+                  "items": {
+                    "type": "number"
                   }
+                },
+                "rotation": {
+                  "type": "array",
+                  "minItems": 3,
+                  "maxItems": 3,
+                  "items": {
+                    "type": "number"
+                  }
+                }
+              },
+              "required": [
+                "frame",
+                "joint"
+              ],
+              "anyOf": [
+                {
+                  "required": [
+                    "position"
+                  ]
                 },
                 {
                   "required": [
-                    "root"
-                  ],
-                  "not": {
-                    "anyOf": [
-                      {
-                        "required": [
-                          "pose"
-                        ]
-                      },
-                      {
-                        "required": [
-                          "effector"
-                        ]
-                      }
-                    ]
-                  }
+                    "rotation"
+                  ]
                 }
               ]
-            },
-            "minItems": 1
+            }
           },
           "combine": {
             "type": "boolean",
@@ -1932,10 +1899,26 @@
           }
         },
         "required": [
-          "character",
-          "constraints"
+          "character"
         ],
-        "additionalProperties": false
+        "additionalProperties": false,
+        "anyOf": [
+          {
+            "required": [
+              "pose_targets"
+            ]
+          },
+          {
+            "required": [
+              "root_targets"
+            ]
+          },
+          {
+            "required": [
+              "effector_targets"
+            ]
+          }
+        ]
       },
       "outputSchema": {
         "type": "object",
@@ -2074,29 +2057,31 @@
           "description": "Preview a point constraint when pose inspection will help assess the requested result.",
           "arguments": {
             "character": "<character>",
-            "constraints": [
+            "pose_targets": [
               {
                 "frame": 90,
-                "pose": {
-                  "track": "<track>",
-                  "index": 0
-                },
-                "root": {
-                  "position": [
-                    1.1,
-                    0,
-                    2.4
-                  ]
-                },
-                "effector": [
-                  {
-                    "joint": "right_hand",
-                    "position": [
-                      1.2,
-                      0.9,
-                      2.4
-                    ]
-                  }
+                "track": "<track>",
+                "index": 0
+              }
+            ],
+            "root_targets": [
+              {
+                "frame": 90,
+                "position": [
+                  1.1,
+                  0,
+                  2.4
+                ]
+              }
+            ],
+            "effector_targets": [
+              {
+                "frame": 90,
+                "joint": "right_hand",
+                "position": [
+                  1.2,
+                  0.9,
+                  2.4
                 ]
               }
             ],
@@ -2113,21 +2098,19 @@
           "description": "Preview a Root2D point constraint and inspect the returned measurements.",
           "arguments": {
             "character": "<character>",
-            "constraints": [
+            "root_targets": [
               {
                 "frame": 60,
-                "root": {
-                  "position": [
-                    2.4,
-                    0.95,
-                    5.0
-                  ],
-                  "rotation": [
-                    0,
-                    0,
-                    0
-                  ]
-                }
+                "position": [
+                  2.4,
+                  0.95,
+                  5.0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0
+                ]
               }
             ]
           }
@@ -2145,11 +2128,11 @@
           "Set enable_camera=true for video only to run the dynamic VGGT camera path; this requires exactly one enabled scene Camera tagged MainCamera. The default false path uses the lighter static-camera route.",
           "The command returns status=accepted and a request_id for continued progress tracking through generation.get. FlowHMR automatically selects the tracked performer."
         ],
-          "result_notes": [
-            "A completed request returns a new-format KMB with FlowHMR's 30 FPS pose samples; source_frame_count reports the original media frame count. global_time_seconds is required and supplies each sample's source-timeline time; Unity uses it for non-uniform AnimationClip key times and full source-duration playback. frame_timestamps_seconds remains diagnostic metadata.",
-            "Video KMBs include human_detection, which records actual detector hits per FlowHMR sample. Unity holds the nearest valid pose for samples without a hit; when the mask has no hits, Unity preserves the raw FlowHMR sample frames for diagnostic import, reports completed_with_detection_failure, and includes the zero hit count, selected track id, and detected range when available.",
-            "For video with enable_camera=true, the KMB includes a CameraTrack and Unity reuses one FlowHMR Camera track bound to MainCamera; each imported camera segment uses the same source-timeline times."
-          ],
+        "result_notes": [
+          "A completed request returns a new-format KMB with FlowHMR's 30 FPS pose samples; source_frame_count reports the original media frame count. global_time_seconds is required and supplies each sample's source-timeline time; Unity uses it for non-uniform AnimationClip key times and full source-duration playback. frame_timestamps_seconds remains diagnostic metadata.",
+          "Video KMBs include human_detection, which records actual detector hits per FlowHMR sample. Unity holds the nearest valid pose for samples without a hit; when the mask has no hits, Unity preserves the raw FlowHMR sample frames for diagnostic import and generation.get reports completed_with_detection_failure with the zero hit count, selected track id, and detected range when available.",
+          "For video with enable_camera=true, the KMB includes a CameraTrack and Unity reuses one FlowHMR Camera track bound to MainCamera; each imported camera segment uses the same source-timeline times."
+        ],
         "scene_effects": [
           "The target Avatar always comes from the Timeline binding Animator; the source SMPL-H conversion Avatar is internal."
         ],
@@ -2167,23 +2150,23 @@
       "inputSchema": {
         "type": "object",
         "properties": {
-          "wait_seconds": {
-            "type": "number",
-            "minimum": 0,
-            "default": 10.0,
-            "description": "Editor-side cooperative wait window in seconds. Values above 10 seconds are allowed; if the task is still running, return its request_id."
+          "media_path": {
+            "type": "string",
+            "description": "Absolute path to a local video or PNG/JPG/JPEG image readable by QuickServer; file type is inferred from its extension."
           },
           "character": {
             "type": "string",
             "description": "Timeline character name or object_ref whose bound Avatar receives the muscle clip."
           },
-          "media_path": {
-            "type": "string",
-            "description": "Absolute path to a local video or PNG/JPG/JPEG image readable by QuickServer; file type is inferred from its extension."
-          },
           "enable_camera": {
             "type": "boolean",
-            "description": "For video only, estimate and import the FlowHMR dynamic camera track onto the scene Main Camera. Defaults to false."
+            "description": "For video only, estimate and import the dynamic camera track onto the scene Main Camera. Defaults to false."
+          },
+          "wait_seconds": {
+            "type": "number",
+            "minimum": 0,
+            "default": 10.0,
+            "description": "Editor-side cooperative wait window in seconds. Values above 10 seconds are allowed; if the task is still running, return its request_id."
           }
         },
         "required": [
@@ -2418,14 +2401,14 @@
     },
     {
       "name": "animation.generate",
-      "description": "Generate one animation Clip for a scene character. Use prompt for semantic motion or raw_instruction to replay an exact captured server payload; use structured constraint and trajectory fields for explicit requirements. Returns request_id and preflight diagnostics; generation.get returns the completed Clip and analysis details.",
+      "description": "Generate one animation Clip from the flat UI-oriented generation contract. Structured fields are normalized to the internal generation pipeline; raw backend replay uses genrate_raw.",
       "documentation": {
-        "when_to_use": "Submit one animation generation request for a character in the current scene context.",
+        "when_to_use": "Submit one flat UI-oriented animation generation request for a character in the current scene context.",
         "behavior": [
-          "Describe one semantic action in prompt, or supply raw_instruction.role=generate with the exact JSON returned by generation.get(include_request_json=true).",
-          "Use structured fields for exact pose, root, effector, duration, trajectory, loop, and Clip-window requirements; see kimodo.help(section=constraints) for constraint selection.",
-          "Use point constraints and source Clip windows as documented in kimodo.help(section=constraints).",
-          "Use wait_seconds for cooperative Editor waiting; generation.get continues a running task."
+          "Provide character, prompt, duration_seconds, and locomotion_mode. Use top-level pose_targets, root_targets, and effector_targets for hard targets.",
+          "Travel requires exactly one of speed_mps or distance_m and both path angle fields; generation derives the missing distance when speed is supplied.",
+          "Use in_source_clip/out_source_clip/inside_source_clip for source Clip context and loop_seam for explicit closure channels.",
+          "Use wait_seconds for cooperative Editor waiting; raw backend replay is provided by genrate_raw."
         ],
         "result_notes": [
           "The accepted response contains request_id, status, preflight check results, and warnings. Command generation blocks root speed above 7 m/s or root acceleration above 10 m/s² because the model may otherwise change the requested timing. UI generation keeps these values as non-blocking diagnostics. Use the returned preflight diagnostics to assess pose/effector constraints; use pose.analysis when measured sampled joint positions are needed.",
@@ -2451,7 +2434,8 @@
           "pose.get",
           "generation.get",
           "generation.cancel",
-          "animation.analysis"
+          "animation.analysis",
+          "genrate_raw"
         ]
       },
       "inputSchema": {
@@ -2463,566 +2447,327 @@
           },
           "prompt": {
             "type": "string",
-            "description": "Short semantic description of the current Clip's action, aim for 25 words or fewer; use raw_instruction to replay a captured payload."
+            "description": "Short semantic description of one action."
           },
-          "raw_instruction": {
+          "duration_seconds": {
+            "type": "number",
+            "minimum": 0.0166667,
+            "description": "Requested Clip duration in seconds; converted to 60 FPS command frames."
+          },
+          "locomotion_mode": {
+            "type": "string",
+            "enum": [
+              "in_place",
+              "travel"
+            ],
+            "description": "Whether the generated root stays in place or travels along a path."
+          },
+          "speed_mps": {
+            "type": "number",
+            "minimum": 0
+          },
+          "distance_m": {
+            "type": "number",
+            "minimum": 0
+          },
+          "path_start_angle_degrees": {
+            "type": "number"
+          },
+          "path_end_angle_degrees": {
+            "type": "number"
+          },
+          "heading_degrees": {
+            "type": "number"
+          },
+          "loop_enabled": {
+            "type": "boolean",
+            "default": false
+          },
+          "loop_window_frames": {
+            "type": "integer",
+            "minimum": 1,
+            "default": 30
+          },
+          "loop_sample_count": {
+            "type": "integer",
+            "minimum": 1,
+            "default": 2
+          },
+          "loop_seam": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "enum": [
+                "pose",
+                "positionXYZ",
+                "RotationY"
+              ]
+            },
+            "description": "Loop closure channels. pose closes body pose; positionXYZ closes root position; RotationY closes root yaw."
+          },
+          "pose_targets": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "frame": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "track": {
+                  "type": "string"
+                },
+                "index": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "anchor": {
+                  "type": "string",
+                  "enum": [
+                    "body"
+                  ]
+                }
+              },
+              "required": [
+                "frame",
+                "track",
+                "index"
+              ]
+            }
+          },
+          "root_targets": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "frame": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "position": {
+                  "type": "array",
+                  "minItems": 3,
+                  "maxItems": 3,
+                  "items": {
+                    "type": "number"
+                  }
+                },
+                "rotation": {
+                  "type": "array",
+                  "minItems": 3,
+                  "maxItems": 3,
+                  "items": {
+                    "type": "number"
+                  }
+                }
+              },
+              "required": [
+                "frame"
+              ],
+              "anyOf": [
+                {
+                  "required": [
+                    "position"
+                  ]
+                },
+                {
+                  "required": [
+                    "rotation"
+                  ]
+                }
+              ]
+            }
+          },
+          "effector_targets": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "frame": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "joint": {
+                  "type": "string",
+                  "enum": [
+                    "left_hand",
+                    "right_hand",
+                    "left_foot",
+                    "right_foot"
+                  ]
+                },
+                "position": {
+                  "type": "array",
+                  "minItems": 3,
+                  "maxItems": 3,
+                  "items": {
+                    "type": "number"
+                  }
+                },
+                "rotation": {
+                  "type": "array",
+                  "minItems": 3,
+                  "maxItems": 3,
+                  "items": {
+                    "type": "number"
+                  }
+                }
+              },
+              "required": [
+                "frame",
+                "joint"
+              ],
+              "anyOf": [
+                {
+                  "required": [
+                    "position"
+                  ]
+                },
+                {
+                  "required": [
+                    "rotation"
+                  ]
+                }
+              ]
+            }
+          },
+          "in_source_clip": {
+            "type": "string",
+            "description": "Source AnimationClip name, path, GUID, or GlobalObjectId."
+          },
+          "in_window_frames": {
+            "type": "integer",
+            "minimum": 1,
+            "default": 1
+          },
+          "in_sample_count": {
+            "type": "integer",
+            "minimum": 1,
+            "default": 1
+          },
+          "in_post_apply": {
+            "type": "boolean",
+            "default": false
+          },
+          "out_source_clip": {
+            "type": "string",
+            "description": "Source AnimationClip name, path, GUID, or GlobalObjectId."
+          },
+          "out_window_frames": {
+            "type": "integer",
+            "minimum": 1,
+            "default": 1
+          },
+          "out_sample_count": {
+            "type": "integer",
+            "minimum": 1,
+            "default": 1
+          },
+          "out_post_apply": {
+            "type": "boolean",
+            "default": false
+          },
+          "inside_source_clip": {
+            "type": "string",
+            "description": "Source AnimationClip name, path, GUID, or GlobalObjectId."
+          },
+          "inside_sampling_mode": {
+            "type": "string",
+            "enum": [
+              "uniform",
+              "foot_exchange",
+              "mixed"
+            ],
+            "default": "uniform"
+          },
+          "inside_sample_count": {
+            "type": "integer",
+            "minimum": 1,
+            "default": 2
+          },
+          "inside_post_apply": {
+            "type": "boolean",
+            "default": false
+          },
+          "root_path": {
             "type": "object",
+            "description": "External Pose slot in the current scene context.",
             "additionalProperties": false,
             "properties": {
-              "role": {
-                "type": "string",
-                "enum": [
-                  "generate"
-                ]
+              "track": {
+                "type": "string"
               },
-              "text": {
-                "type": "string",
-                "minLength": 1,
-                "description": "Exact JSON returned by generation.get(include_request_json=true)."
+              "index": {
+                "type": "integer",
+                "minimum": 0
               }
             },
             "required": [
-              "role",
-              "text"
+              "track",
+              "index"
             ]
           },
-          "duration_frames": {
+          "root_path_frame": {
             "type": "integer",
-            "minimum": 1,
-            "default": 300,
-            "description": "Duration in 60 FPS frames; defaults to 300 frames (5 seconds)."
+            "minimum": 0,
+            "default": 0
           },
-          "loop": {
-            "description": "Configure loop preprocessing with {enabled, window_frames, sample_count, lock_pos:{x,y,z}, lock_rot:{x,y,z}}. The copied tail starts on the core content's terminal frame.",
-            "type": "object",
-            "additionalProperties": false,
-            "properties": {
-              "enabled": {
-                "type": "boolean",
-                "default": true,
-                "description": "Enable bounded loop preprocessing; defaults to true when the loop object is supplied."
-              },
-              "window_frames": {
-                "type": "integer",
-                "minimum": 1,
-                "default": 30,
-                "description": "Loop window duration in 60 FPS command frames; converted to model frames when building the loop window. The copied tail starts on the core content's terminal frame, so the total extension is the window width minus one model frame."
-              },
-              "sample_count": {
-                "type": "integer",
-                "minimum": 1,
-                "default": 2,
-                "description": "Number of FullBody samples in the loop window, including its endpoints when more than one sample is requested."
-              },
-              "lock_pos": {
-                "type": "object",
-                "additionalProperties": false,
-                "properties": {
-                  "x": {
-                    "type": "boolean"
-                  },
-                  "y": {
-                    "type": "boolean"
-                  },
-                  "z": {
-                    "type": "boolean"
-                  }
-                }
-              },
-              "lock_rot": {
-                "type": "object",
-                "additionalProperties": false,
-                "properties": {
-                  "x": {
-                    "type": "boolean"
-                  },
-                  "y": {
-                    "type": "boolean"
-                  },
-                  "z": {
-                    "type": "boolean"
-                  }
-                }
-              }
-            }
+          "model": {
+            "type": "string"
           },
-          "path": {
-            "type": "object",
-            "additionalProperties": false,
-            "properties": {
-              "start_angle": {
-                "type": "number"
-              },
-              "end_angle": {
-                "type": "number"
-              },
-              "distance": {
-                "type": "number",
-                "minimum": 0
-              },
-              "heading": {
-                "type": "number"
-              }
-            },
-            "description": "Optional Root2D path settings. Any angle enables path override; distance replaces the measured path length; heading is applied after path composition."
+          "text_encoder": {
+            "type": "string",
+            "enum": [
+              "high_performance",
+              "high_precision"
+            ]
           },
-          "generation": {
-            "type": "object",
-            "additionalProperties": false,
-            "properties": {
-              "model": {
-                "type": "string"
-              },
-              "text_encoder": {
-                "type": "string",
-                "enum": [
-                  "high_performance",
-                  "high_precision"
-                ]
-              },
-              "seed": {
-                "type": "integer"
-              },
-              "diffusion_steps": {
-                "type": "integer"
-              }
-            },
-            "description": "Optional model and deterministic generation settings."
+          "seed": {
+            "type": "integer"
           },
-          "output": {
-            "type": "object",
-            "additionalProperties": false,
-            "properties": {
-              "mode": {
-                "type": "string",
-                "default": "auto",
-                "description": "Auto chooses the output mode from the bound character Animator.",
-                "enum": [
-                  "auto",
-                  "humanoid_muscle",
-                  "character_bone",
-                  "model_bone"
-                ]
-              },
-              "folder": {
-                "type": "string"
-              },
-              "name": {
-                "type": "string"
-              }
-            },
-            "description": "Optional animation output settings."
+          "diffusion_steps": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "output_mode": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "humanoid_muscle",
+              "character_bone",
+              "model_bone"
+            ],
+            "default": "auto"
+          },
+          "output_folder": {
+            "type": "string",
+            "description": "Project-relative output folder under Assets."
+          },
+          "output_name": {
+            "type": "string",
+            "description": "Generated AnimationClip asset name without extension."
           },
           "analyze": {
             "type": "boolean",
-            "default": true,
-            "description": "Run the full animation.analysis command after generation; defaults to true."
+            "default": true
           },
           "wait_seconds": {
             "type": "number",
             "minimum": 0,
             "default": 10.0,
             "description": "Editor-side cooperative wait window in seconds. Values above 10 seconds are allowed; if the task is still running, return its request_id."
-          },
-          "constraints": {
-            "type": "array",
-            "description": "Point constraints use Root2D for root, FullBody for pose with optional root/effector, or Effector for root with effector and no pose. Transforms accept World position and/or Euler rotation in degrees; omitted channels retain sampled values. Pose/effector preflight runs when both fields appear in one point. root_path, inout, and inside are separate forms; inside samples a source Clip's body poses and can post-apply Stage 2 root XZ and Yaw over the overlapping range while preserving height and body pose; use unique command frames at 60 FPS.",
-            "items": {
-              "oneOf": [
-                {
-                  "type": "object",
-                  "additionalProperties": false,
-                  "properties": {
-                    "frame": {
-                      "type": "integer",
-                      "minimum": 0
-                    },
-                    "pose": {
-                      "type": "object",
-                      "description": "External Pose slot in the current scene context.",
-                      "additionalProperties": false,
-                      "properties": {
-                        "track": {
-                          "type": "string"
-                        },
-                        "index": {
-                          "type": "integer",
-                          "minimum": 0
-                        }
-                      },
-                      "required": [
-                        "track",
-                        "index"
-                      ]
-                    },
-                    "root": {
-                      "type": "object",
-                      "additionalProperties": false,
-                      "properties": {
-                        "position": {
-                          "type": "array",
-                          "minItems": 3,
-                          "maxItems": 3,
-                          "items": {
-                            "type": "number"
-                          },
-                          "description": "World-space target position [x,y,z]. Omitted channels retain sampled values."
-                        },
-                        "rotation": {
-                          "type": "array",
-                          "minItems": 3,
-                          "maxItems": 3,
-                          "items": {
-                            "type": "number"
-                          },
-                          "description": "Rotation in Euler degrees [x,y,z], converted with Unity Quaternion.Euler. Omitted channels retain sampled values."
-                        }
-                      },
-                      "anyOf": [
-                        {
-                          "required": [
-                            "position"
-                          ]
-                        },
-                        {
-                          "required": [
-                            "rotation"
-                          ]
-                        }
-                      ]
-                    },
-                    "effector": {
-                      "type": "array",
-                      "minItems": 1,
-                      "items": {
-                        "type": "object",
-                        "additionalProperties": false,
-                        "properties": {
-                          "joint": {
-                            "type": "string",
-                            "enum": [
-                              "left_hand",
-                              "right_hand",
-                              "left_foot",
-                              "right_foot"
-                            ]
-                          },
-                          "position": {
-                            "type": "array",
-                            "minItems": 3,
-                            "maxItems": 3,
-                            "items": {
-                              "type": "number"
-                            },
-                            "description": "World-space target position [x,y,z]. Omitted channels retain sampled values."
-                          },
-                          "rotation": {
-                            "type": "array",
-                            "minItems": 3,
-                            "maxItems": 3,
-                            "items": {
-                              "type": "number"
-                            },
-                            "description": "Rotation in Euler degrees [x,y,z], converted with Unity Quaternion.Euler. Omitted channels retain sampled values."
-                          }
-                        },
-                        "required": [
-                          "joint"
-                        ],
-                        "anyOf": [
-                          {
-                            "required": [
-                              "position"
-                            ]
-                          },
-                          {
-                            "required": [
-                              "rotation"
-                            ]
-                          }
-                        ]
-                      },
-                      "description": "World-space targets for one or more hands or feet. Each item names a joint and supplies position and/or Euler rotation."
-                    }
-                  },
-                  "required": [
-                    "frame"
-                  ],
-                  "description": "Use the explicit External Pose, or the Avatar skeleton rest pose when pose is omitted. Select the point mode from root, pose, and effector inputs, then overlay data. root is Root2D; pose with optional root/effector is FullBody after IK; root with effector is Effector. Transforms accept position and/or Euler rotation; omitted channels retain sampled values.",
-                  "oneOf": [
-                    {
-                      "required": [
-                        "pose"
-                      ]
-                    },
-                    {
-                      "required": [
-                        "root",
-                        "effector"
-                      ],
-                      "not": {
-                        "required": [
-                          "pose"
-                        ]
-                      }
-                    },
-                    {
-                      "required": [
-                        "root"
-                      ],
-                      "not": {
-                        "anyOf": [
-                          {
-                            "required": [
-                              "pose"
-                            ]
-                          },
-                          {
-                            "required": [
-                              "effector"
-                            ]
-                          }
-                        ]
-                      }
-                    }
-                  ]
-                },
-                {
-                  "type": "object",
-                  "additionalProperties": false,
-                  "properties": {
-                    "frame": {
-                      "type": "integer",
-                      "minimum": 0,
-                      "default": 0,
-                      "description": "First path frame; defaults to the clip start. animation.analysis returns this path in World coordinates because the analyzed Clip begins at frame zero; generation resolves it once against the target character's rest-pose World anchor. root_path constrains the start and end; add point constraints for intermediate route locations that must be followed."
-                    },
-                    "root_path": {
-                      "type": "object",
-                      "additionalProperties": false,
-                      "properties": {
-                        "path": {
-                          "type": "object",
-                          "description": "Confirmed analyzed Root Path slot for the intended character and motion, returned by animation.analysis at clip.root_trajectory.path.",
-                          "additionalProperties": false,
-                          "properties": {
-                            "track": {
-                              "type": "string"
-                            },
-                            "index": {
-                              "type": "integer",
-                              "minimum": 0
-                            }
-                          },
-                          "required": [
-                            "track",
-                            "index"
-                          ]
-                        }
-                      },
-                      "required": [
-                        "path"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "root_path"
-                  ]
-                },
-                {
-                  "type": "object",
-                  "properties": {
-                    "inout": {
-                      "type": "object",
-                      "properties": {
-                        "mode": {
-                          "type": "string",
-                          "enum": [
-                            "outside"
-                          ],
-                          "default": "outside",
-                          "description": "Outside constrains the returned clip from source motion before or after it; the generated output duration is preserved."
-                        },
-                        "in": {
-                          "type": "object",
-                          "properties": {
-                            "source": {
-                              "type": "object",
-                              "properties": {
-                                "clip": {
-                                  "type": "string",
-                                  "description": "AnimationClip reference: a loaded Clip name, an Assets/Packages path, an AssetDatabase GUID, or a Unity GlobalObjectId."
-                                },
-                                "character": {
-                                  "type": "string",
-                                  "description": "Source character; defaults to the generation character. Use the generation character for source Clip sampling."
-                                },
-                                "frame": {
-                                  "type": "integer",
-                                  "minimum": 0,
-                                  "description": "Optional boundary frame at 60 FPS, local to the Clip's played Timeline range. Outside In defaults to the source Clip's last frame; Outside Out defaults to its first frame."
-                                }
-                              },
-                              "required": [
-                                "clip"
-                              ],
-                              "additionalProperties": false
-                            },
-                            "window_frames": {
-                              "type": "integer",
-                              "minimum": 1,
-                              "default": 1,
-                              "description": "Coverage at 60 FPS. Converted to model frames by ceil(window_frames * model_fps / 60), minimum 1; the requested coverage is preserved."
-                            },
-                            "sample_count": {
-                              "type": "integer",
-                              "minimum": 1,
-                              "default": 1,
-                              "description": "Distinct samples within the converted window. One preserves the seam; multiple samples include both endpoints."
-                            },
-                            "post_apply": {
-                              "type": "boolean",
-                              "description": "Generate a trajectory first, align this boundary against it in SOMA Root2D space, then include the boundary in the final raw constraints.",
-                              "default": true
-                            }
-                          },
-                          "required": [
-                            "source"
-                          ],
-                          "additionalProperties": false
-                        },
-                        "out": {
-                          "type": "object",
-                          "properties": {
-                            "source": {
-                              "type": "object",
-                              "properties": {
-                                "clip": {
-                                  "type": "string",
-                                  "description": "AnimationClip reference: a loaded Clip name, an Assets/Packages path, an AssetDatabase GUID, or a Unity GlobalObjectId."
-                                },
-                                "character": {
-                                  "type": "string",
-                                  "description": "Source character; defaults to the generation character. Use the generation character for source Clip sampling."
-                                },
-                                "frame": {
-                                  "type": "integer",
-                                  "minimum": 0,
-                                  "description": "Optional boundary frame at 60 FPS, local to the Clip's played Timeline range. Outside In defaults to the source Clip's last frame; Outside Out defaults to its first frame."
-                                }
-                              },
-                              "required": [
-                                "clip"
-                              ],
-                              "additionalProperties": false
-                            },
-                            "window_frames": {
-                              "type": "integer",
-                              "minimum": 1,
-                              "default": 1,
-                              "description": "Coverage at 60 FPS. Converted to model frames by ceil(window_frames * model_fps / 60), minimum 1; the requested coverage is preserved."
-                            },
-                            "sample_count": {
-                              "type": "integer",
-                              "minimum": 1,
-                              "default": 1,
-                              "description": "Distinct samples within the converted window. One preserves the seam; multiple samples include both endpoints."
-                            },
-                            "post_apply": {
-                              "type": "boolean",
-                              "description": "Generate a trajectory first, align this boundary against it in SOMA Root2D space, then include the boundary in the final raw constraints.",
-                              "default": true
-                            }
-                          },
-                          "required": [
-                            "source"
-                          ],
-                          "additionalProperties": false
-                        }
-                      },
-                      "required": [],
-                      "additionalProperties": false,
-                      "anyOf": [
-                        {
-                          "required": [
-                            "in"
-                          ]
-                        },
-                        {
-                          "required": [
-                            "out"
-                          ]
-                        }
-                      ]
-                    }
-                  },
-                  "required": [
-                    "inout"
-                  ],
-                  "additionalProperties": false
-                },
-                {
-                  "type": "object",
-                  "properties": {
-                    "inside": {
-                      "type": "object",
-                      "properties": {
-                        "source": {
-                          "type": "object",
-                          "properties": {
-                            "clip": {
-                              "type": "string",
-                              "description": "Completed source Clip used for the Inside body-pose constraint."
-                            },
-                            "character": {
-                              "type": "string",
-                              "description": "Source character; defaults to the generation character."
-                            }
-                          },
-                          "required": [
-                            "clip"
-                          ],
-                          "additionalProperties": false
-                        },
-                        "sampling_mode": {
-                          "type": "string",
-                          "enum": [
-                            "uniform",
-                            "foot_exchange",
-                            "mixed"
-                          ],
-                          "default": "uniform",
-                          "description": "Reference keyframes: uniform, foot-exchange midpoints, or both."
-                        },
-                        "sample_count": {
-                          "type": "integer",
-                          "minimum": 1,
-                          "default": 2,
-                          "description": "Uniform keyframe count; mixed also retains foot-exchange midpoints."
-                        },
-                        "post_apply": {
-                          "type": "boolean",
-                          "default": true,
-                          "description": "Before Stage 3, use Stage 2 root XZ and Yaw over the overlapping range; retain the source Clip's height, Pitch/Roll, and body poses."
-                        }
-                      },
-                      "required": [
-                        "source"
-                      ],
-                      "additionalProperties": false
-                    }
-                  },
-                  "required": [
-                    "inside"
-                  ],
-                  "additionalProperties": false
-                }
-              ]
-            }
           }
         },
         "required": [
-          "character"
+          "character",
+          "prompt",
+          "duration_seconds",
+          "locomotion_mode"
         ],
         "additionalProperties": false
       },
@@ -3075,6 +2820,15 @@
           },
           "wait_seconds": {
             "type": "number"
+          },
+          "duration_seconds": {
+            "type": "number"
+          },
+          "duration_frames_60": {
+            "type": "integer"
+          },
+          "locomotion": {
+            "type": "object"
           }
         },
         "required": [
@@ -3088,158 +2842,169 @@
           "arguments": {
             "character": "<character>",
             "prompt": "<short action for one Clip>",
-            "duration_frames": 120
+            "duration_seconds": 2.0,
+            "locomotion_mode": "travel",
+            "speed_mps": 1.2,
+            "path_start_angle_degrees": 0,
+            "path_end_angle_degrees": 0
           }
         },
         {
-          "description": "Replay the exact server generate JSON returned by generation.get(include_request_json=true).",
+          "description": "Generate an in-place Clip with explicit loop closure channels.",
           "arguments": {
             "character": "<character>",
-            "raw_instruction": {
-              "role": "generate",
-              "text": "{\"cmd\":\"generate\",\"prompt\":\"walk forward\",\"duration\":2.0,\"output_format\":\"kmb_v1\"}"
+            "prompt": "<short action for one Clip>",
+            "duration_seconds": 2.0,
+            "locomotion_mode": "in_place",
+            "loop_enabled": true,
+            "loop_seam": [
+              "pose",
+              "RotationY"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "genrate_raw",
+      "description": "Replay an exact backend generation request returned by generation.get(include_request_json=true). This command accepts only the target character and captured request JSON.",
+      "documentation": {
+        "when_to_use": "Replay a captured backend generation request without mixing it with the public generation fields.",
+        "behavior": [
+          "Pass character and the exact request_json returned by generation.get(include_request_json=true).",
+          "Use this only for deterministic backend payload replay; ordinary generation options belong to animation.generate."
+        ],
+        "result_notes": [
+          "Returns the same request_id and lifecycle shape as animation.generate."
+        ],
+        "scene_effects": [
+          "Appends the replayed result as a Timeline Clip."
+        ],
+        "limits": [
+          "The captured request is sent as-is after validating that it is a generate payload."
+        ],
+        "shared_rule_refs": [
+          "scene_references",
+          "job_lifecycle",
+          "frame_coordinates",
+          "evidence",
+          "operation_scope"
+        ],
+        "related_commands": [
+          "session.context",
+          "generation.get",
+          "animation.generate"
+        ]
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "character": {
+            "type": "string",
+            "description": "Scene character name or object_ref from session.context."
+          },
+          "request_json": {
+            "oneOf": [
+              {
+                "type": "object"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "description": "Exact backend request JSON returned by generation.get(include_request_json=true)."
+          },
+          "attachments_base64": {
+            "type": "string",
+            "description": "Exact binary request attachments returned as backend_request_attachments_base64 by generation.get. Omit when no attachment payload was captured."
+          }
+        },
+        "required": [
+          "character",
+          "request_json"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "description": "Command responses keep domain fields at the top level. Success uses ok=true; command errors use ok=false and an error object. Async job failures are reported by status with an error object.",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "error": {
+            "description": "Optional command error. Command errors use {code, message, details?}; asynchronous job failures include this object while the poll command itself succeeds.",
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "details": {
+                "type": "object"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": true
+          },
+          "request_id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "accepted",
+              "running",
+              "completed",
+              "failed",
+              "canceled"
+            ]
+          },
+          "check": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
             }
+          },
+          "wait_seconds": {
+            "type": "number"
+          },
+          "duration_seconds": {
+            "type": "number"
+          },
+          "duration_frames_60": {
+            "type": "integer"
+          },
+          "locomotion": {
+            "type": "object"
           }
         },
+        "required": [
+          "ok"
+        ],
+        "additionalProperties": true
+      },
+      "examples": [
         {
-          "description": "Continue an AnimationClip reference using its final half-second sampled five times. The reference may be a loaded Clip name, an Assets/Packages path, an AssetDatabase GUID, or a Unity GlobalObjectId; inspect inout_sampling after generation completes.",
+          "description": "Replay the exact backend request returned by generation.get(include_request_json=true).",
           "arguments": {
             "character": "<character>",
-            "prompt": "<short action for one Clip>",
-            "duration_frames": 120,
-            "loop": {
-              "enabled": false
-            },
-            "constraints": [
-              {
-                "inout": {
-                  "mode": "outside",
-                  "in": {
-                    "source": {
-                      "clip": "<source clip>"
-                    },
-                    "window_frames": 30,
-                    "sample_count": 5
-                  }
-                }
-              }
-            ]
-          }
-        },
-        {
-          "description": "Use explicit previous/next Clips as context on both sides; crop context from the returned two-second output.",
-          "arguments": {
-            "character": "<character>",
-            "prompt": "<short action for one Clip>",
-            "duration_frames": 120,
-            "loop": {
-              "enabled": false
-            },
-            "constraints": [
-              {
-                "inout": {
-                  "in": {
-                    "source": {
-                      "clip": "<previous clip>"
-                    },
-                    "window_frames": 30,
-                    "sample_count": 5
-                  },
-                  "out": {
-                    "source": {
-                      "clip": "<next clip>"
-                    },
-                    "window_frames": 12,
-                    "sample_count": 3
-                  }
-                }
-              }
-            ]
-          }
-        },
-        {
-          "description": "Use a source Clip's body poses inside the generated Clip, with optional trajectory post-application.",
-          "arguments": {
-            "character": "<character>",
-            "prompt": "<short action for one Clip>",
-            "duration_frames": 120,
-            "constraints": [
-              {
-                "inside": {
-                  "source": {
-                    "clip": "<reference clip>"
-                  },
-                  "post_apply": true
-                }
-              }
-            ]
-          }
-        },
-        {
-          "description": "Create a Root2D constraint from a complete World root transform with Euler rotation in degrees.",
-          "arguments": {
-            "character": "<character>",
-            "prompt": "<short action for one Clip>",
-            "duration_frames": 120,
-            "constraints": [
-              {
-                "frame": 60,
-                "root": {
-                  "position": [
-                    2.4,
-                    0.95,
-                    5.0
-                  ],
-                  "rotation": [
-                    0,
-                    0,
-                    0
-                  ]
-                }
-              }
-            ]
-          }
-        },
-        {
-          "description": "Create an IK-solved FullBody constraint from a referenced pose, root override, and hand target.",
-          "arguments": {
-            "character": "<character>",
-            "prompt": "<short action for one Clip>",
-            "duration_frames": 180,
-            "loop": {
-              "enabled": false
-            },
-            "constraints": [
-              {
-                "frame": 90,
-                "pose": {
-                  "track": "<pose track>",
-                  "index": 0
-                },
-                "root": {
-                  "position": [
-                    2.4,
-                    0.95,
-                    5.0
-                  ],
-                  "rotation": [
-                    0,
-                    0,
-                    0
-                  ]
-                },
-                "effector": [
-                  {
-                    "joint": "right_hand",
-                    "position": [
-                      2.55,
-                      0.95,
-                      5.35
-                    ]
-                  }
-                ]
-              }
-            ]
+            "request_json": {
+              "cmd": "generate",
+              "prompt": "walk forward",
+              "duration": 2.0,
+              "output_format": "kmb_v1"
+            }
           }
         }
       ]
@@ -3756,11 +3521,11 @@
         "properties": {
           "request_id": {
             "type": "string",
-            "description": "Request id returned by server.install, animation.generate, pose.frommedia."
+            "description": "Request id returned by server.install, animation.generate, or pose.frommedia."
           },
           "include_request_json": {
             "type": "boolean",
-            "description": "Include the exact JSON payload sent to QuickServer; defaults to false."
+            "description": "Include the exact JSON payload and any binary request attachments sent to QuickServer; defaults to false."
           },
           "wait_seconds": {
             "type": "number",
@@ -4016,9 +3781,6 @@
           "skeleton": {
             "type": "string"
           },
-          "person": {
-            "type": "string"
-          },
           "fps": {
             "type": "number"
           },
@@ -4120,102 +3882,28 @@
               }
             ]
           },
-          "joint_names": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
+          "output_format": {
+            "type": "string"
           },
-          "pose_parameterization": {
-            "type": "object",
-            "properties": {},
-            "additionalProperties": true
+          "kmb": {
+            "type": "object"
           },
-          "coordinate_spaces": {
-            "type": "object",
-            "properties": {},
-            "additionalProperties": true
-          },
-          "betas": {
-            "type": "array"
-          },
-          "rest_joints_m": {
-            "type": "array"
-          },
-          "poses": {
+          "kmb_attachments": {
             "type": "array",
             "items": {
               "type": "object",
-              "properties": {
-                "frame": {
-                  "type": "integer"
-                },
-                "source_frame": {
-                  "type": "integer"
-                },
-                "timestamp_seconds": {
-                  "type": "number"
-                },
-                "global_orient_axis_angle": {
-                  "type": "array"
-                },
-                "body_pose_axis_angle": {
-                  "type": "array"
-                },
-                "translation_m": {
-                  "type": "array"
-                },
-                "incam_global_orient_axis_angle": {
-                  "type": "array"
-                },
-                "incam_body_pose_axis_angle": {
-                  "type": "array"
-                },
-                "incam_translation_m": {
-                  "type": "array"
-                },
-                "static_confidence": {
-                  "type": "array"
-                }
-              },
+              "properties": {},
               "additionalProperties": true
             }
           },
-          "constraints": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "type": {
-                  "type": "string"
-                },
-                "frame_indices": {
-                  "type": "array"
-                },
-                "smooth_root_2d": {
-                  "type": "array"
-                },
-                "global_root_heading": {
-                  "type": "array"
-                },
-                "local_joints_rot": {
-                  "type": "array"
-                },
-                "root_positions": {
-                  "type": "array"
-                },
-                "target_positions": {
-                  "type": "array"
-                },
-                "joint_names": {
-                  "type": "array"
-                },
-                "dense_path": {
-                  "type": "boolean"
-                }
-              },
-              "additionalProperties": true
-            }
+          "kmb_payload_base64": {
+            "type": "string"
+          },
+          "kmb_frame_count": {
+            "type": "integer"
+          },
+          "byte_length": {
+            "type": "integer"
           },
           "constraint_loss": {
             "type": "object",
@@ -4241,6 +3929,10 @@
                 "type": "string"
               }
             ]
+          },
+          "backend_request_attachments_base64": {
+            "type": "string",
+            "description": "Base64-encoded binary request attachments paired with backend_request_json for exact genrate_raw replay."
           }
         },
         "required": [

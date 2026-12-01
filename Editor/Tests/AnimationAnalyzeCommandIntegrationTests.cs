@@ -226,22 +226,26 @@ namespace KimodoUnityBridge.Command.Tests
                 JObject poseCapture = Require("pose.analysis", new JObject
                 {
                     ["character"] = character.name,
-                    ["constraints"] = new JArray(
+                    ["root_targets"] = new JArray(
                         new JObject
                         {
                             ["frame"] = 0,
-                            ["root"] = new JObject { ["position"] = new JArray(0, 0, 0) },
-                            ["effector"] = new JArray(new JObject
-                            {
-                                ["joint"] = "right_hand",
-                                ["position"] = new JArray(0, 0, 0)
-                            })
+                            ["position"] = new JArray(0, 0, 0)
                         },
                         new JObject
                         {
                             ["frame"] = 15,
-                            ["root"] = new JObject { ["position"] = new JArray(1, 0, 0) }
+                            ["position"] = new JArray(1, 0, 0)
                         }),
+                    ["effector_targets"] = new JArray
+                    {
+                        new JObject
+                        {
+                            ["frame"] = 0,
+                            ["joint"] = "right_hand",
+                            ["position"] = new JArray(0, 0, 0)
+                        }
+                    },
                     ["combine"] = false,
                     ["joints"] = new JArray("Hips", "RightHand"),
                     ["camera"] = new JObject { ["resolution"] = new JArray(960, 540) }
@@ -259,16 +263,16 @@ namespace KimodoUnityBridge.Command.Tests
                 JObject combinedPoseCapture = Require("pose.analysis", new JObject
                 {
                     ["character"] = character.name,
-                    ["constraints"] = new JArray(
+                    ["root_targets"] = new JArray(
                         new JObject
                         {
                             ["frame"] = 0,
-                            ["root"] = new JObject { ["position"] = new JArray(0, 0, 0) }
+                            ["position"] = new JArray(0, 0, 0)
                         },
                         new JObject
                         {
                             ["frame"] = 30,
-                            ["root"] = new JObject { ["position"] = new JArray(1, 0, 0) }
+                            ["position"] = new JArray(1, 0, 0)
                         }),
                     ["combine"] = true,
                     ["camera"] = new JObject { ["resolution"] = new JArray(960, 540) }
@@ -353,17 +357,21 @@ namespace KimodoUnityBridge.Command.Tests
                 JObject individual = Require("pose.analysis", new JObject
                 {
                     ["character"] = character.name,
-                    ["constraints"] = new JArray
+                    ["root_targets"] = new JArray
                     {
                         new JObject
                         {
                             ["frame"] = 0,
-                            ["root"] = new JObject { ["position"] = new JArray(0, 0, 0) },
-                            ["effector"] = new JArray(new JObject
-                            {
-                                ["joint"] = "right_hand",
-                                ["position"] = new JArray(0, 0, 0)
-                            })
+                            ["position"] = new JArray(0, 0, 0)
+                        }
+                    },
+                    ["effector_targets"] = new JArray
+                    {
+                        new JObject
+                        {
+                            ["frame"] = 0,
+                            ["joint"] = "right_hand",
+                            ["position"] = new JArray(0, 0, 0)
                         }
                     },
                     ["combine"] = false,
@@ -403,17 +411,17 @@ namespace KimodoUnityBridge.Command.Tests
                 JObject combined = Require("pose.analysis", new JObject
                 {
                     ["character"] = character.name,
-                    ["constraints"] = new JArray
+                    ["root_targets"] = new JArray
                     {
                         new JObject
                         {
                             ["frame"] = 0,
-                            ["root"] = new JObject { ["position"] = new JArray(0, 0, 0) }
+                            ["position"] = new JArray(0, 0, 0)
                         },
                         new JObject
                         {
                             ["frame"] = 30,
-                            ["root"] = new JObject { ["position"] = new JArray(1, 0, 0) }
+                            ["position"] = new JArray(1, 0, 0)
                         }
                     },
                     ["combine"] = true,

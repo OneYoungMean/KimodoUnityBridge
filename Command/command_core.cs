@@ -23,6 +23,8 @@ namespace KimodoUnityBridge.Command
         public const string SessionContextCommand = "session.context";
         public const string InstallServerCommand = "server.install";
         public const string GenerateAnimationCommand = "animation.generate";
+        // Intentionally preserves the public spelling used by the replay contract.
+        public const string GenerateRawCommand = "genrate_raw";
         public const string AnimationAnalysisCommand = "animation.analysis";
         public const string ClipInspectCommand = "clip.inspect";
         public const string ClipSettingsSetCommand = "clip.settings.set";
@@ -168,9 +170,11 @@ namespace KimodoUnityBridge.Command
                             }, true))),
                     CommandDefinition(PoseAnalysisCommand,
                         "Preview one or more animation point constraints as Humanoid poses through the real SceneView camera and return measured joint positions.",
-                        Properties(
+                        PoseAnalysisInputSchema(
                             Required("character", "string", "Scene character that will receive the constraints in animation.generate."),
-                            new PropertyDefinition("constraints", PoseAnalysisConstraintsSchema(), true),
+                            new PropertyDefinition("pose_targets", new JObject { ["type"] = "array", ["items"] = AnimationPoseTargetSchema() }, false),
+                            new PropertyDefinition("root_targets", new JObject { ["type"] = "array", ["items"] = AnimationRootTargetSchema() }, false),
+                            new PropertyDefinition("effector_targets", new JObject { ["type"] = "array", ["items"] = AnimationEffectorTargetSchema() }, false),
                             new PropertyDefinition("combine", new JObject
                             {
                                 ["type"] = "boolean",
@@ -202,6 +206,7 @@ namespace KimodoUnityBridge.Command
                             Required("media_path", "string", "Absolute path to a local video or PNG/JPG/JPEG image readable by QuickServer; file type is inferred from its extension."),
                             Required("character", "string", "Timeline character name or object_ref whose bound Avatar receives the muscle clip."),
                             Optional("enable_camera", "boolean", "For video only, estimate and import the dynamic camera track onto the scene Main Camera. Defaults to false."),
+                            Optional("simulate_free_vram_gb", "number", "Override detected free VRAM for FlowHMR scheduling; use a lower value to select conservative VGGT/SAM sampling when other GPU workloads are active."),
                             WaitSecondsProperty(10.0, allowAboveLimit: true))),
                     CommandDefinition(RetargetAnimationCommand,
                         "Retarget one loaded animation to another current scene context character and append the result.",
@@ -211,40 +216,20 @@ namespace KimodoUnityBridge.Command
                             Required("target_character", "string", "Target scene character name or object_ref from session.context."),
                             OptionalOutput())),
                     CommandDefinition(GenerateAnimationCommand,
-                        "Generate one animation Clip for a scene character. Use prompt for semantic motion or raw_instruction to replay an exact captured server payload; use structured constraint and trajectory fields for explicit requirements. Returns request_id and preflight diagnostics; generation.get returns the completed Clip and analysis details.",
+                        "Generate one animation Clip from the flat UI-oriented generation contract. Structured fields are normalized to the internal generation pipeline; raw backend replay uses genrate_raw.",
+                        AnimationGenerateSchema()),
+                    CommandDefinition(GenerateRawCommand,
+                        "Replay an exact backend generation request returned by generation.get(include_request_json=true). This command accepts only the target character and captured request JSON.",
                         Properties(
                             Required("character", "string", "Scene character name or object_ref from session.context."),
-                            Optional("prompt", "string", "Short semantic description of the current Clip's action, aim for 25 words or fewer; use raw_instruction to replay a captured payload."),
-                            new PropertyDefinition("raw_instruction", new JObject
+                            new PropertyDefinition("request_json", new JObject
                             {
-                                ["type"] = "object",
-                                ["additionalProperties"] = false,
-                                ["properties"] = new JObject
-                                {
-                                    ["role"] = new JObject { ["type"] = "string", ["enum"] = new JArray("generate") },
-                                    ["text"] = new JObject { ["type"] = "string", ["minLength"] = 1, ["description"] = "Exact JSON returned by generation.get(include_request_json=true)." }
-                                },
-                                ["required"] = new JArray("role", "text")
-                            }, false),
-                            new PropertyDefinition("duration_frames", new JObject
-                            {
-                                ["type"] = "integer",
-                                ["minimum"] = 1,
-                                ["default"] = 300,
-                                ["description"] = "Duration in 60 FPS frames; defaults to 300 frames (5 seconds)."
-                            }, false),
-                            OptionalLoop(),
-                            OptionalPath(),
-                            OptionalGeneration(),
-                            OptionalOutput(includeAuto: true),
-                            new PropertyDefinition("analyze", new JObject
-                            {
-                                ["type"] = "boolean",
-                                ["default"] = true,
-                                ["description"] = "Run the full animation.analysis command after generation; defaults to true."
-                            }, false),
-                            WaitSecondsProperty(10.0, allowAboveLimit: true),
-                            OptionalConstraints("constraints", "Point constraints use Root2D for root, FullBody for pose with optional root/effector, or Effector for root with effector and no pose. Transforms accept World position and/or Euler rotation in degrees; omitted channels retain sampled values. Pose/effector preflight runs when both fields appear in one point. root_path, inout, and inside are separate forms; inside samples a source Clip's body poses and can post-apply Stage 2 root XZ and Yaw over the overlapping range while preserving height and body pose; use unique command frames at 60 FPS."))),
+                                ["oneOf"] = new JArray(
+                                    new JObject { ["type"] = "object" },
+                                    new JObject { ["type"] = "string" }),
+                                ["description"] = "Exact backend request JSON returned by generation.get(include_request_json=true)."
+                            }, true),
+                            Optional("attachments_base64", "string", "Exact binary request attachments returned as backend_request_attachments_base64 by generation.get. Omit when no attachment payload was captured."))),
                     CommandDefinition(PoseGetCommand,
                         "Sample one absolute Timeline-global frame at 60 FPS, or select mode scene_pose / skeleton_rest_pose to read the original scene Animator or Avatar rest pose. Every response includes character_root, the bound scene GameObject root Transform in world space; data.root is the sampled Pose root channel. Every call creates an External Pose slot and returns {track,index}.",
                         Properties(
@@ -257,7 +242,7 @@ namespace KimodoUnityBridge.Command
                         "Read progress and results for installation, generation, and Mocap analysis. Completed generation returns Clip metadata and a post-analysis path; completed Mocap analysis returns poses and coordinate metadata. include_request_json returns the submitted generation payload.",
                         Properties(
                             Required("request_id", "string", "Request id returned by server.install, animation.generate, or pose.frommedia."),
-                            Optional("include_request_json", "boolean", "Include the exact JSON payload sent to QuickServer; defaults to false."),
+                            Optional("include_request_json", "boolean", "Include the exact JSON payload and any binary request attachments sent to QuickServer; defaults to false."),
                             WaitSecondsProperty(10.0, allowAboveLimit: false))),
                     CommandDefinition(CancelGenerationCommand,
                         "Request cancellation of an active animation generation and return its compact lifecycle result. Use generation.get for detailed progress and diagnostics.",
@@ -288,7 +273,7 @@ namespace KimodoUnityBridge.Command
             if (Commands.Value.TryGet(commandName, out CommandRegistration command))
             {
                 string response = command.Handler(argumentsJson);
-                if (commandName == GenerateAnimationCommand || commandName == RetargetAnimationCommand ||
+                if (commandName == GenerateAnimationCommand || commandName == GenerateRawCommand || commandName == RetargetAnimationCommand ||
                     commandName == AnimationAnalysisCommand || commandName == PoseFromMediaCommand)
                 {
                     RecordHistorySafely(commandName, argumentsJson, response);
@@ -360,6 +345,14 @@ namespace KimodoUnityBridge.Command
             return AwaitCommandResultAsync(GenerateAnimationCommand, argumentsJson, initial);
         }
 
+        public static Task<string> GenerateRawAsync(string argumentsJson)
+        {
+            string initial = Invoke(GenerateRawCommand, argumentsJson);
+            return AwaitCommandResultAsync(GenerateRawCommand, argumentsJson, initial);
+        }
+
+        public static string GenerateRawAsset(string argumentsJson) => Execute(argumentsJson, GenerateRaw);
+
         public static Task<string> InstallServerAsync(string argumentsJson = "{}")
         {
             string initial = InstallServer(argumentsJson);
@@ -376,6 +369,7 @@ namespace KimodoUnityBridge.Command
         {
             return string.Equals(toolName, InstallServerCommand, StringComparison.Ordinal) ||
                 string.Equals(toolName, GenerateAnimationCommand, StringComparison.Ordinal) ||
+                string.Equals(toolName, GenerateRawCommand, StringComparison.Ordinal) ||
                 string.Equals(toolName, PoseFromMediaCommand, StringComparison.Ordinal) ||
                 string.Equals(toolName, GetGenerationCommand, StringComparison.Ordinal);
         }
@@ -564,7 +558,7 @@ namespace KimodoUnityBridge.Command
                     {
                         new JObject { ["command"] = InstallServerCommand, ["arguments"] = new JObject(), ["when"] = "QuickServer is unavailable or needs updating", ["save"] = "request_id" },
                         new JObject { ["command"] = GetGenerationCommand, ["arguments"] = new JObject { ["request_id"] = "<install_request_id>" }, ["repeat_until"] = "status is completed or failed" },
-                        new JObject { ["command"] = GenerateAnimationCommand, ["arguments"] = new JObject { ["character"] = "<character>", ["prompt"] = "<short action for one Clip>", ["duration_frames"] = 60 }, ["save"] = "request_id" },
+                        new JObject { ["command"] = GenerateAnimationCommand, ["arguments"] = new JObject { ["character"] = "<character>", ["prompt"] = "<short action for one Clip>", ["duration_seconds"] = 1.0, ["locomotion_mode"] = "in_place" }, ["save"] = "request_id" },
                         new JObject { ["command"] = GetGenerationCommand, ["arguments"] = new JObject { ["request_id"] = "<request_id>" }, ["repeat_until"] = "status is completed, failed, or canceled" },
                         new JObject { ["command"] = AnimationAnalysisCommand, ["arguments"] = new JObject { ["clips"] = new JArray(new JObject { ["character"] = "<character>", ["clip"] = "<completed animation>" }) }, ["save"] = "pictures.image_path" },
                     },
@@ -593,13 +587,12 @@ namespace KimodoUnityBridge.Command
                     new JObject
                     {
                         ["type"] = "point",
-                        ["description"] = "Use the explicit External Pose, or the Avatar skeleton rest pose when pose is omitted. Select the point mode from root, pose, and effector inputs, then overlay the supplied data. Pose/effector safety preflight applies when both fields appear in one point constraint.",
+                        ["description"] = "Public generation targets are split into pose_targets, root_targets, and effector_targets arrays. The command merges entries sharing a frame into one internal point constraint and rejects conflicting channel values.",
                         ["shape"] = new JObject
                         {
-                            ["frame"] = "Relative frame in the generated clip.",
-                            ["pose"] = "Optional FullBody External Pose reference: {track,index}.",
-                            ["root"] = "Optional World root position [x,y,z] and/or Euler rotation [x,y,z] in degrees; maps directly to UI root fields.",
-                            ["effector"] = "Array of hand/foot targets. Each item uses joint=left_hand, right_hand, left_foot, or right_foot with World position and/or Euler rotation in degrees."
+                            ["pose_targets"] = "[{frame,track,index,anchor?}]; anchor is body.",
+                            ["root_targets"] = "[{frame,position?,rotation?}] in World space and Euler degrees.",
+                            ["effector_targets"] = "[{frame,joint,position?,rotation?}] for hand/foot targets."
                         }
                     },
                     new JObject
@@ -628,14 +621,14 @@ namespace KimodoUnityBridge.Command
                 },
                 ["rules"] = new JArray
                 {
-                    "The command selects Root2D, FullBody, or Effector solely from explicit root, pose, and effector fields. Full root values map to the UI fields; the existing solver and exporter handle their semantics.",
-                    "Pose/effector safety preflight applies when both fields appear in one point constraint; pose.analysis measures and captures the sampled pose after generation.",
-                    "A point constraint selects one mode: pose with optional root/effector is FullBody after IK; root with effector is Effector; root alone is Root2D. Put combined data in one point object and use unique frames.",
+                    "animation.generate exposes pose_targets, root_targets, and effector_targets as flat UI fields; same-frame entries are merged before the internal Root2D, FullBody, or Effector selection.",
+                    "Repeated values for one same-frame channel must agree; conflicting target values fail before generation instead of depending on array order.",
+                    "pose.analysis accepts the same three flat target arrays and previews the merged point constraints.",
                     "Use animation.analysis, confirm that the returned World-space Root Path belongs to the intended character and motion, then reference clip.root_trajectory.path from root_path; generation resolves it once against the target character's rest-pose World anchor.",
                     "Map explicit path, angle, distance, and heading requirements to the supported trajectory fields; use confirmed scene or analysis evidence to supply unspecified details and leave other optional fields at their schema defaults.",
                     "Use the intended character's World-space animation.analysis Root Path as the root_path source. Generation resolves it once against the target character's rest-pose World anchor and creates start and end Root2D constraints; add point constraints for intermediate route locations that must be followed.",
                     "Keep point frames distinct from root_path sample frames.",
-                    "Use one standalone inout entry with explicit completed source Clips for in and out. Source character defaults to the generation character.",
+                    "Use in_source_clip and out_source_clip with their corresponding window, sample, and post-apply fields. Source character defaults to the generation character.",
                     "Outside window_frames and source.frame use 60 FPS. Windows round up to model frames; sample_count maps to distinct model frames. One sample uses the seam; multiple samples include both endpoints.",
                     "Outside windows use available source Clip frames and preserve the requested output duration. The separate inside constraint samples the original AnimationClip over its overlapping range; post_apply uses Stage 2 root XZ and Yaw while retaining height, Pitch/Roll, and body poses.",
                     "inout_sampling is returned after generation completes, with source-local and Timeline-global 60 FPS sample frames, output/runtime model frames, model-frame context counts and the exclusive model-frame crop range. Padding/cropping is automatic; the final requested duration is preserved."
@@ -817,6 +810,11 @@ namespace KimodoUnityBridge.Command
 
         private static string GenerateAnimationAsset(JObject arguments)
         {
+            return GenerateAnimationAssetInternal(NormalizeFlatGenerateArguments(arguments));
+        }
+
+        private static string GenerateAnimationAssetInternal(JObject arguments, byte[] rawGenerateAttachmentPayload = null)
+        {
                 EnsureCanGenerate();
                 TimelineSessionRecord session = RequireCurrentTimelineSession();
                 string rawGenerateInstructionJson = null;
@@ -829,7 +827,7 @@ namespace KimodoUnityBridge.Command
                     if (arguments["prompt"] != null)
                         throw new InvalidOperationException("prompt and raw_instruction are mutually exclusive.");
                     rawGenerateInstructionJson = rawInstructionObject.Value<string>("text");
-                    rawGenerateInstruction = KimodoRawGenerateInstruction.Parse(rawGenerateInstructionJson);
+                    rawGenerateInstruction = KimodoRawGenerateInstruction.Parse(rawGenerateInstructionJson, rawGenerateAttachmentPayload);
                 }
                 string prompt = rawGenerateInstruction != null
                     ? KimodoRawGenerateInstruction.ReadPrompt(rawGenerateInstruction)
@@ -861,18 +859,21 @@ namespace KimodoUnityBridge.Command
                     throw new InvalidOperationException("duration_frames must match raw_instruction.text duration when both are supplied.");
 
                 JObject loopObject = arguments["loop"] as JObject;
-                bool loopRequested = loopObject != null && (loopObject.Value<bool?>("enabled") ?? true);
-                int loopWindowFrames60 = loopObject?.Value<int?>("window_frames") ?? 30;
-                int loopWindowSampleCount = loopObject?.Value<int?>("sample_count") ?? 2;
+                JObject rawStagePlan = rawGenerateInstruction?["stage_plan"] as JObject;
+                JObject rawLoopObject = rawStagePlan?["loop"] as JObject;
+                JObject effectiveLoopObject = loopObject ?? rawLoopObject;
+                bool loopRequested = effectiveLoopObject != null && (effectiveLoopObject.Value<bool?>("enabled") ?? true);
+                int loopWindowFrames60 = effectiveLoopObject?.Value<int?>("window_frames") ?? 30;
+                int loopWindowSampleCount = effectiveLoopObject?.Value<int?>("sample_count") ?? 2;
 
-                JObject lockPosition = loopObject?["lock_pos"] as JObject;
-                JObject lockRotation = loopObject?["lock_rot"] as JObject;
-                bool loopLockPositionX = lockPosition?.Value<bool?>("x") ?? false;
-                bool loopLockPositionY = lockPosition?.Value<bool?>("y") ?? true;
-                bool loopLockPositionZ = lockPosition?.Value<bool?>("z") ?? false;
-                bool loopLockRotationX = lockRotation?.Value<bool?>("x") ?? true;
-                bool loopLockRotationY = lockRotation?.Value<bool?>("y") ?? false;
-                bool loopLockRotationZ = lockRotation?.Value<bool?>("z") ?? true;
+                JObject lockPosition = effectiveLoopObject?["lock_pos"] as JObject;
+                JObject lockRotation = effectiveLoopObject?["lock_rot"] as JObject;
+                bool loopLockPositionX = lockPosition?.Value<bool?>("x") ?? effectiveLoopObject?.Value<bool?>("lock_position_x") ?? false;
+                bool loopLockPositionY = lockPosition?.Value<bool?>("y") ?? effectiveLoopObject?.Value<bool?>("lock_position_y") ?? (rawGenerateInstruction == null && loopObject != null);
+                bool loopLockPositionZ = lockPosition?.Value<bool?>("z") ?? effectiveLoopObject?.Value<bool?>("lock_position_z") ?? false;
+                bool loopLockRotationX = lockRotation?.Value<bool?>("x") ?? effectiveLoopObject?.Value<bool?>("lock_rotation_x") ?? (rawGenerateInstruction == null && loopObject != null);
+                bool loopLockRotationY = lockRotation?.Value<bool?>("y") ?? effectiveLoopObject?.Value<bool?>("lock_rotation_y") ?? false;
+                bool loopLockRotationZ = lockRotation?.Value<bool?>("z") ?? effectiveLoopObject?.Value<bool?>("lock_rotation_z") ?? (rawGenerateInstruction == null && loopObject != null);
                 bool hasPathBeginAngle = pathOptions?["start_angle"] != null;
                 float pathBeginAngleDegrees = hasPathBeginAngle
                     ? ReadFiniteFloat(pathOptions["start_angle"], "path.start_angle")
@@ -895,7 +896,12 @@ namespace KimodoUnityBridge.Command
                 float headingDegrees = overrideHeading
                     ? ReadFiniteFloat(pathOptions["heading"], "path.heading")
                     : 0f;
-                if (rawGenerateInstruction != null && (loopRequested || pathOptions != null || arguments["constraints"] != null))
+                // A raw replay carries its own stage_plan, including loop and
+                // trajectory settings. Only reject an explicit structured
+                // override supplied alongside the replay request; the values
+                // parsed from the captured payload are part of the replay.
+                if (rawGenerateInstruction != null &&
+                    (loopObject != null || pathOptions != null || arguments["constraints"] != null))
                     throw new InvalidOperationException("raw_instruction cannot be combined with loop, path, or structured constraints; replay the captured generate request as-is.");
                 float duration = (float)(durationFrames / SessionFrameRate);
                 bool analyzeAfterGeneration = arguments.Value<bool?>("analyze") ?? true;
@@ -984,6 +990,9 @@ namespace KimodoUnityBridge.Command
                 playableClip.randomSeed = false;
                 playableClip.seed = seed;
                 playableClip.generateLoop = loopRequested;
+                playableClip.loopSeamChannels = effectiveLoopObject?["seam_channels"] is JArray seamChannels
+                    ? seamChannels.Values<string>().ToArray()
+                    : null;
                 playableClip.loopWindowFrames60 = loopWindowFrames60;
                 playableClip.loopWindowSampleCount = loopWindowSampleCount;
                 playableClip.loopLockPositionX = loopLockPositionX;
@@ -1012,6 +1021,7 @@ namespace KimodoUnityBridge.Command
 
                 string previousTaskId = null;
                 Action<string> previousRequestPayload = null;
+                Action<byte[]> previousRequestBinaryPayload = null;
                 bool started = KimodoPlayableClipGenerationExecutionService.TryStartConfiguredGenerate(
                     playableClip,
                     character.Root,
@@ -1020,7 +1030,15 @@ namespace KimodoUnityBridge.Command
                     {
                         previousTaskId = KimodoBridgeService.GenerationTaskIdContext.Value;
                         previousRequestPayload = KimodoBridgeService.GenerationRequestPayloadContext.Value;
+                        previousRequestBinaryPayload = KimodoBridgeService.GenerationRequestBinaryPayloadContext.Value;
                         KimodoBridgeService.GenerationTaskIdContext.Value = generationSession.RequestId.ToString("N");
+                        KimodoBridgeService.GenerationRequestBinaryPayloadContext.Value = payload =>
+                        {
+                            if (string.IsNullOrWhiteSpace(generationSession.BackendRequestJson) &&
+                                payload != null && payload.Length > 0 &&
+                                string.IsNullOrWhiteSpace(generationSession.BackendRequestAttachmentsBase64))
+                                generationSession.BackendRequestAttachmentsBase64 = Convert.ToBase64String(payload);
+                        };
                         KimodoBridgeService.GenerationRequestPayloadContext.Value = payload =>
                         {
                             if (string.IsNullOrWhiteSpace(generationSession.BackendRequestJson))
@@ -1063,11 +1081,13 @@ namespace KimodoUnityBridge.Command
                     {
                         KimodoBridgeService.GenerationTaskIdContext.Value = previousTaskId;
                         KimodoBridgeService.GenerationRequestPayloadContext.Value = previousRequestPayload;
+                        KimodoBridgeService.GenerationRequestBinaryPayloadContext.Value = previousRequestBinaryPayload;
                     },
                     PersistGenerationJobStatus,
                     out KimodoEditorGenerationJobSession generation,
                     out string error,
                     rawGenerateInstructionJson,
+                    rawGenerateAttachmentPayload,
                     playableClip.generationOutputMode,
                     enforceRootMotionLimits: true);
                 if (!started)
@@ -1075,9 +1095,24 @@ namespace KimodoUnityBridge.Command
                     throw new InvalidOperationException(error);
                 }
 
-                Remember(character.Root, generation, trace);
+                Remember(
+                    character.Root,
+                    generation,
+                    trace,
+                    rawGenerateInstruction != null ? GenerateRawCommand : GenerateAnimationCommand);
                 PersistGenerationJobStatus(generation);
                 var accepted = new JObject { ["check"] = generationCheck };
+                if (arguments.Property("duration_seconds_public") != null)
+                {
+                    accepted["duration_seconds"] = arguments["duration_seconds_public"].DeepClone();
+                    accepted["duration_frames_60"] = durationFrames;
+                    accepted["locomotion"] = new JObject
+                    {
+                        ["mode"] = arguments["locomotion_mode_public"]?.DeepClone() ?? "in_place",
+                        ["distance_m"] = arguments["distance_m_public"]?.DeepClone() ?? 0d,
+                        ["unity_world_units_per_meter"] = 1.0
+                    };
+                }
                 var warnings = new JArray();
                 if (poseWarnings != null)
                     foreach (string warning in poseWarnings)

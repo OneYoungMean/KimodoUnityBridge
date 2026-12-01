@@ -31,6 +31,9 @@ namespace KimodoUnityBridge.Command
                     throw new InvalidOperationException("FlowHMR selects the tracked performer automatically; the person argument is not supported.");
                 }
                 bool enableCamera = arguments.Value<bool?>("enable_camera") ?? false;
+                double? simulateFreeVramGb = arguments.Value<double?>("simulate_free_vram_gb");
+                if (simulateFreeVramGb.HasValue && (!double.IsFinite(simulateFreeVramGb.Value) || simulateFreeVramGb.Value < 0.0))
+                    throw new InvalidOperationException("simulate_free_vram_gb must be a finite value greater than or equal to 0.");
                 string extension = System.IO.Path.GetExtension(mediaPath ?? string.Empty).ToLowerInvariant();
                 bool isVideo = new[] { ".mp4", ".mov", ".m4v", ".avi", ".mkv", ".webm" }.Contains(extension);
                 bool isPicture = new[] { ".png", ".jpg", ".jpeg" }.Contains(extension);
@@ -69,7 +72,7 @@ namespace KimodoUnityBridge.Command
 
                 EditorApplication.delayCall += () =>
                 {
-                    _ = RunMocapAnalysisTaskAsync(requestId, isVideo ? "video" : "picture", mediaPath, person, target.CharacterRef, session.Id, enableCamera, mainCamera);
+                    _ = RunMocapAnalysisTaskAsync(requestId, isVideo ? "video" : "picture", mediaPath, person, target.CharacterRef, session.Id, enableCamera, simulateFreeVramGb, mainCamera);
                 };
                 return Ok(new JObject
                 {
@@ -86,6 +89,7 @@ namespace KimodoUnityBridge.Command
             string characterReference,
             Guid sessionId,
             bool enableCamera,
+            double? simulateFreeVramGb,
             Camera mainCamera)
         {
             UpdateMocapAnalysisTask(requestId, "running", "estimating", "Running FlowHMR pose estimation...", new JObject
@@ -95,7 +99,7 @@ namespace KimodoUnityBridge.Command
             try
             {
                 JObject analysis = await KimodoBridgeService.Shared.AnalyzeMocapAsync(
-                    mediaPath, person, enableCamera, CancellationToken.None);
+                    mediaPath, person, enableCamera, simulateFreeVramGb, CancellationToken.None);
                 await RunOnEditorThreadAsync(() =>
                     CompleteFlowHmrTimelineImport(requestId, analysis, characterReference, sessionId, enableCamera, mainCamera));
             }

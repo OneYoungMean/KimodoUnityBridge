@@ -26,6 +26,7 @@ namespace KimodoBridge.Editor
             TimelineClip timelineClipOverride = null,
             bool requestEndpointSample = false,
             string rawGenerateInstructionJson = null,
+            byte[] rawGenerateAttachmentPayload = null,
             KimodoGenerationOutputMode? generationOutputModeOverride = null,
             bool enforceRootMotionLimits = false,
             bool addAutoBeginAnchor = true)
@@ -152,6 +153,7 @@ namespace KimodoBridge.Editor
             {
                 Prompt = settings.ResolvePrompt(prompt),
                 RawGenerateInstructionJson = rawGenerateInstructionJson,
+                RawGenerateAttachmentPayload = rawGenerateAttachmentPayload,
                 ModelName = resolvedModelName,
                 TextEncoderMode = clip.textEncoderMode,
                 TargetFrameCount = targetFrameCount,
@@ -229,6 +231,8 @@ namespace KimodoBridge.Editor
                     ["lock_rotation_z"] = clip.loopLockRotationZ
                 }
             };
+            if (clip.loopSeamChannels != null)
+                plan["loop"]["seam_channels"] = new JArray(clip.loopSeamChannels);
             return plan.ToString(Newtonsoft.Json.Formatting.None);
         }
 

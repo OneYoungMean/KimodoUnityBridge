@@ -90,18 +90,13 @@ namespace KimodoUnityBridge.Command.Tests
                 {
                     ["character"] = character.name,
                     ["prompt"] = "stand still and breathe naturally",
-                    ["duration_frames"] = DurationFrames,
-                    ["loop"] = false,
-                    ["output"] = new JObject
-                    {
-                        ["folder"] = "Assets/Archive/KimodoCommandUiParity/Generated",
-                        ["name"] = outputName
-                    },
-                    ["generation"] = new JObject
-                    {
-                        ["seed"] = Seed,
-                        ["diffusion_steps"] = 20
-                    }
+                    ["duration_seconds"] = DurationFrames / 60.0,
+                    ["locomotion_mode"] = "in_place",
+                    ["loop_enabled"] = false,
+                    ["output_folder"] = "Assets/Archive/KimodoCommandUiParity/Generated",
+                    ["output_name"] = outputName,
+                    ["seed"] = Seed,
+                    ["diffusion_steps"] = 20
                 });
                 requestId = accepted.Value<string>("request_id");
                 Assert.That(requestId, Is.Not.Null.And.Not.Empty, accepted.ToString());

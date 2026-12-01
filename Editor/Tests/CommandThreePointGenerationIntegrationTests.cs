@@ -77,45 +77,56 @@ namespace KimodoUnityBridge.Command.Tests
                 {
                     ["character"] = character.name,
                     ["prompt"] = "stand still and breathe naturally",
-                    ["duration_frames"] = DurationFrames,
-                    ["loop"] = false,
-                    ["output"] = new JObject
-                    {
-                        ["folder"] = "Assets/Archive/KimodoCommandTests",
-                        ["name"] = "CommandThreePoint_" + Guid.NewGuid().ToString("N")
-                    },
-                    ["generation"] = new JObject { ["seed"] = 42031, ["diffusion_steps"] = 20 },
-                    ["constraints"] = new JArray
+                    ["duration_seconds"] = DurationFrames / 60.0,
+                    ["locomotion_mode"] = "in_place",
+                    ["loop_enabled"] = false,
+                    ["output_folder"] = "Assets/Archive/KimodoCommandTests",
+                    ["output_name"] = "CommandThreePoint_" + Guid.NewGuid().ToString("N"),
+                    ["seed"] = 42031,
+                    ["diffusion_steps"] = 20,
+                    ["pose_targets"] = new JArray
                     {
                         new JObject
                         {
                             ["frame"] = 0,
-                            ["pose"] = poseRef.DeepClone()
+                            ["track"] = poseRef.Value<string>("track"),
+                            ["index"] = poseRef.Value<int>("index")
                         },
                         new JObject
                         {
                             ["frame"] = MidFrame,
-                            ["pose"] = poseRef.DeepClone(),
-                            ["root"] = new JObject
-                            {
-                                ["position"] = new JArray(5.0, 0.95, 0.0),
-                                ["rotation"] = new JArray(0.0, 0.0, 0.0)
-                            }
+                            ["track"] = poseRef.Value<string>("track"),
+                            ["index"] = poseRef.Value<int>("index")
                         },
                         new JObject
                         {
                             ["frame"] = EndFrame,
-                            ["pose"] = poseRef.DeepClone(),
-                            ["root"] = new JObject
-                            {
-                                ["position"] = new JArray(10.0, 0.95, 0.0),
-                                ["rotation"] = new JArray(0.0, 0.0, 0.0)
-                            },
-                            ["effector"] = new JArray(new JObject
-                            {
-                                ["joint"] = "right_hand",
-                                ["position"] = new JArray(10.0, 1.0, 1.0)
-                            })
+                            ["track"] = poseRef.Value<string>("track"),
+                            ["index"] = poseRef.Value<int>("index")
+                        }
+                    },
+                    ["root_targets"] = new JArray
+                    {
+                        new JObject
+                        {
+                            ["frame"] = MidFrame,
+                            ["position"] = new JArray(5.0, 0.95, 0.0),
+                            ["rotation"] = new JArray(0.0, 0.0, 0.0)
+                        },
+                        new JObject
+                        {
+                            ["frame"] = EndFrame,
+                            ["position"] = new JArray(10.0, 0.95, 0.0),
+                            ["rotation"] = new JArray(0.0, 0.0, 0.0)
+                        }
+                    },
+                    ["effector_targets"] = new JArray
+                    {
+                        new JObject
+                        {
+                            ["frame"] = EndFrame,
+                            ["joint"] = "right_hand",
+                            ["position"] = new JArray(10.0, 1.0, 1.0)
                         }
                     }
                 };

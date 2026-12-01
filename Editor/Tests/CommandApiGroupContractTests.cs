@@ -95,23 +95,14 @@ namespace KimodoUnityBridge.Command.Tests
                 {
                     ["character"] = "test-character",
                     ["prompt"] = "walk",
-                    ["duration_frames"] = 60,
-                    ["constraints"] = new JArray(new JObject
-                    {
-                        ["inout"] = new JObject
-                        {
-                            ["mode"] = "inside",
-                            ["legacy_option"] = true,
-                            ["in"] = new JObject
-                            {
-                                ["source"] = new JObject { ["clip"] = "completed" }
-                            }
-                        }
-                    })
+                    ["duration_seconds"] = 1.0,
+                    ["locomotion_mode"] = "in_place",
+                    ["inside_source_clip"] = "completed",
+                    ["inside_legacy_option"] = true
                 }.ToString()));
             Assert.That(unknownInOutProperty.Value<bool>("ok"), Is.False);
             Assert.That(unknownInOutProperty["error"]?.Value<string>("code"), Is.EqualTo("invalid_argument"));
-            Assert.That(unknownInOutProperty["error"]?.Value<string>("message"), Does.Contain("supported input form"));
+            Assert.That(unknownInOutProperty["error"]?.Value<string>("message"), Does.Contain("inside_legacy_option"));
 
             JObject unknownInOutSourceProperty = JObject.Parse(command_dispatcher.Invoke(
                 "animation.generate",
@@ -119,21 +110,28 @@ namespace KimodoUnityBridge.Command.Tests
                 {
                     ["character"] = "test-character",
                     ["prompt"] = "walk",
-                    ["duration_frames"] = 60,
-                    ["constraints"] = new JArray(new JObject
-                    {
-                        ["inout"] = new JObject
-                        {
-                            ["in"] = new JObject
-                            {
-                                ["source"] = new JObject { ["clip"] = "completed", ["legacy_frame"] = 3 }
-                            }
-                        }
-                    })
+                    ["duration_seconds"] = 1.0,
+                    ["locomotion_mode"] = "in_place",
+                    ["in_source_clip"] = "completed",
+                    ["in_legacy_frame"] = 3
                 }.ToString()));
             Assert.That(unknownInOutSourceProperty.Value<bool>("ok"), Is.False);
             Assert.That(unknownInOutSourceProperty["error"]?.Value<string>("code"), Is.EqualTo("invalid_argument"));
-            Assert.That(unknownInOutSourceProperty["error"]?.Value<string>("message"), Does.Contain("supported input form"));
+            Assert.That(unknownInOutSourceProperty["error"]?.Value<string>("message"), Does.Contain("in_legacy_frame"));
+
+            JObject legacyGenerate = JObject.Parse(command_dispatcher.Invoke(
+                "animation.generate",
+                new JObject
+                {
+                    ["character"] = "test-character",
+                    ["prompt"] = "walk",
+                    ["duration_frames"] = 60,
+                    ["duration_seconds"] = 1.0,
+                    ["locomotion_mode"] = "in_place"
+                }.ToString()));
+            Assert.That(legacyGenerate.Value<bool>("ok"), Is.False);
+            Assert.That(legacyGenerate["error"]?.Value<string>("code"), Is.EqualTo("invalid_argument"));
+            Assert.That(legacyGenerate["error"]?.Value<string>("message"), Does.Contain("duration_frames"));
 
             JObject dateText = JObject.Parse(command_dispatcher.Invoke(
                 "kimodo.help",
@@ -187,14 +185,19 @@ namespace KimodoUnityBridge.Command.Tests
             Assert.That(poseReference["properties"]?["clip_time_seconds"], Is.Null);
 
             AssertPosePropertyUsesTrackIndex(poseSet["inputSchema"]["properties"]["pose"]);
-            Assert.That(((JArray)poseAnalysis["inputSchema"]?["required"]).Values<string>(), Does.Contain("constraints"));
+            Assert.That(((JArray)poseAnalysis["inputSchema"]?["required"]).Values<string>(), Does.Contain("character"));
+            Assert.That(poseAnalysis["inputSchema"]?["anyOf"]?.Values<JObject>().Count(), Is.EqualTo(3));
+            Assert.That(poseAnalysis["inputSchema"]?["properties"]?["constraints"], Is.Null);
             Assert.That(poseAnalysis["inputSchema"]?["properties"]?["source"], Is.Null);
             Assert.That(poseAnalysis["inputSchema"]?["properties"]?["character"]?.Value<string>("type"), Is.EqualTo("string"));
             Assert.That(poseAnalysis["inputSchema"]?["properties"]?["combine"]?["default"]?.Value<bool>(), Is.False);
-            JObject pointConstraints = (JObject)generation["inputSchema"]?["properties"]?["constraints"];
-            JObject pointConstraint = ((JArray)pointConstraints?["items"]?["oneOf"]).Values<JObject>()
-                .Single(branch => branch["properties"]?["pose"] != null && branch["properties"]?["root"] != null);
-            Assert.That(JToken.DeepEquals(pointConstraint, poseAnalysis["inputSchema"]?["properties"]?["constraints"]?["items"]), Is.True);
+            foreach (string targetName in new[] { "pose_targets", "root_targets", "effector_targets" })
+            {
+                Assert.That(generation["inputSchema"]?["properties"]?[targetName], Is.Not.Null, targetName);
+                Assert.That(JToken.DeepEquals(
+                    generation["inputSchema"]?["properties"]?[targetName],
+                    poseAnalysis["inputSchema"]?["properties"]?[targetName]), Is.True, targetName);
+            }
             JObject camera = (JObject)poseAnalysis["inputSchema"]?["properties"]?["camera"];
             Assert.That(camera, Is.Not.Null);
             Assert.That(JToken.DeepEquals(camera, animationAnalysis["inputSchema"]?["properties"]?["camera"]), Is.True);
@@ -214,15 +217,11 @@ namespace KimodoUnityBridge.Command.Tests
             Assert.That(poseAnalysis["outputSchema"]?["properties"]?["constraints"]?.Value<string>("type"), Is.EqualTo("array"));
             Assert.That(((JObject)poseAnalysis["outputSchema"]["properties"]).Property("request_id"), Is.Null);
 
-            JObject point = ((JArray)generation["inputSchema"]["properties"]["constraints"]["items"]["oneOf"])
-                .Values<JObject>()
-                .Single(branch => branch["properties"]?["pose"] != null && branch["properties"]?["root"] != null);
-            AssertPosePropertyUsesTrackIndex(point["properties"]?["pose"]);
-            Assert.That(point["properties"]?["root"], Is.Not.Null);
-            Assert.That(point["properties"]?["effector"], Is.Not.Null);
-            Assert.That(point["properties"]?["effector"]?["type"]?.Value<string>(), Is.EqualTo("array"));
-            Assert.That(point["properties"]?["effector"]?["items"]?["properties"]?["joint"]?["enum"], Is.Not.Null);
-            Assert.That(point["properties"]?["type"], Is.Null);
+            AssertPosePropertyUsesTrackIndex(generation["inputSchema"]?["properties"]?["pose_targets"]?["items"]);
+            Assert.That(generation["inputSchema"]?["properties"]?["root_targets"]?["items"], Is.Not.Null);
+            Assert.That(generation["inputSchema"]?["properties"]?["effector_targets"]?["items"], Is.Not.Null);
+            Assert.That(generation["inputSchema"]?["properties"]?["effector_targets"]?["items"]?["properties"]?["joint"]?["enum"], Is.Not.Null);
+            Assert.That(generation["inputSchema"]?["properties"]?["constraints"], Is.Null);
         }
 
         [Test]
@@ -259,14 +258,18 @@ namespace KimodoUnityBridge.Command.Tests
             JObject generate = Tool(document, "animation.generate");
             JObject get = Tool(document, "generation.get");
             JObject cancel = Tool(document, "generation.cancel");
+            JObject rawCommand = Tool(document, "genrate_raw");
             JObject analyze = Tool(document, "animation.analysis");
             JObject mediaAnalysis = Tool(document, "pose.frommedia");
             JObject retarget = Tool(document, "animation.retarget");
 
-            Assert.That(generate["description"]?.Value<string>(), Does.Contain("request_id"));
+            Assert.That(generate["description"]?.Value<string>(), Does.Contain("genrate_raw"));
             AssertRequiredProperty(get, "request_id");
             AssertRequiredProperty(cancel, "request_id");
             Assert.That(get["inputSchema"]?["properties"]?["include_request_json"]?.Value<string>("type"), Is.EqualTo("boolean"));
+            Assert.That(rawCommand["inputSchema"]?["properties"]?["request_json"], Is.Not.Null);
+            Assert.That(rawCommand["inputSchema"]?["properties"]?["attachments_base64"]?.Value<string>("type"), Is.EqualTo("string"));
+            Assert.That(rawCommand["inputSchema"]?["required"]?.Values<string>(), Does.Contain("request_json"));
             JObject analyzeClips = (JObject)analyze["inputSchema"]?["properties"]?["clips"];
             Assert.That(analyzeClips?.Value<int>("minItems"), Is.EqualTo(1));
             Assert.That(analyzeClips?.Value<int>("maxItems"), Is.EqualTo(1));
@@ -281,33 +284,29 @@ namespace KimodoUnityBridge.Command.Tests
             Assert.That(mediaAnalysis["outputSchema"]?["properties"]?["request_id"], Is.Not.Null);
             Assert.That(get["outputSchema"]?["properties"]?["poses"], Is.Null);
             Assert.That(get["outputSchema"]?["properties"]?["kmb_payload_base64"]?.Value<string>("type"), Is.EqualTo("string"));
+            Assert.That(get["outputSchema"]?["properties"]?["backend_request_attachments_base64"]?.Value<string>("type"), Is.EqualTo("string"));
             Assert.That(get["outputSchema"]?["properties"]?["clip"]?.Value<string>("type"), Is.EqualTo("object"));
             Assert.That(get["outputSchema"]?["properties"]?["post_analysis"]?.Value<string>("type"), Is.EqualTo("object"));
             Assert.That(get["outputSchema"]?["properties"]?["analysis_schema_version"], Is.Null);
             Assert.That(get["outputSchema"]?["properties"]?["post_analysis"]?["properties"]?["analysis_path"]?.Value<string>("type"), Is.EqualTo("string"));
-            JObject duration = (JObject)generate["inputSchema"]?["properties"]?["duration_frames"];
-            Assert.That(duration?.Value<int>("minimum"), Is.EqualTo(1));
+            JObject inputSchema = (JObject)generate["inputSchema"];
+            JObject duration = (JObject)inputSchema["properties"]?["duration_seconds"];
+            Assert.That(duration?.Value<double>("minimum"), Is.EqualTo(0.0166667).Within(1e-7));
             Assert.That(CommandInputSchemaValidator.TryValidate(duration, new JValue(0), out _), Is.False);
-            JObject path = (JObject)generate["inputSchema"]?["properties"]?["path"];
-            Assert.That(path?["properties"]?["distance"]?.Value<int>("minimum"), Is.EqualTo(0));
-            Assert.That(CommandInputSchemaValidator.TryValidate(path, JObject.Parse("{'distance':-1}"), out _), Is.False);
-            Assert.That(duration?.Value<int>("default"), Is.EqualTo(300));
-            JObject loop = (JObject)generate["inputSchema"]?["properties"]?["loop"];
-            Assert.That(loop?["type"]?.Value<string>(), Is.EqualTo("object"));
-            Assert.That(loop?["properties"]?["enabled"]?.Value<bool>("default"), Is.True);
-            Assert.That(loop?["oneOf"], Is.Null);
-            Assert.That(loop?["properties"]?["window_frames"]?.Value<int>("default"), Is.EqualTo(30));
-            Assert.That(loop?["properties"]?["window_frames"]?.Value<int>("minimum"), Is.EqualTo(1));
-            Assert.That(loop?["properties"]?["sample_count"]?.Value<int>("default"), Is.EqualTo(2));
-            Assert.That(loop?["properties"]?["sample_count"]?.Value<int>("minimum"), Is.EqualTo(1));
-            Assert.That(CommandInputSchemaValidator.TryValidate(loop, JObject.Parse("{}"), out _), Is.True,
-                "An empty loop object uses the documented enabled=true default.");
-            Assert.That(CommandInputSchemaValidator.TryValidate(loop, JObject.Parse(
-                "{'enabled':true,'window_frames':12,'sample_count':3,'lock_pos':{'y':true}}"), out _), Is.True);
-            Assert.That(CommandInputSchemaValidator.TryValidate(loop, new JValue(true), out _), Is.False,
-                "The legacy boolean loop form is removed in the destructive protocol upgrade.");
-            Assert.That(CommandInputSchemaValidator.TryValidate(loop, JObject.Parse(
-                "{'enabled':true,'window_frames':0}"), out _), Is.False);
+            Assert.That(inputSchema["properties"]?["duration_frames"], Is.Null);
+            Assert.That(inputSchema["properties"]?["path"], Is.Null);
+            Assert.That(inputSchema["properties"]?["loop"], Is.Null);
+            Assert.That(inputSchema["properties"]?["generation"], Is.Null);
+            Assert.That(inputSchema["properties"]?["output"], Is.Null);
+            Assert.That(inputSchema["properties"]?["constraints"], Is.Null);
+            Assert.That(inputSchema["properties"]?["loop_enabled"]?.Value<bool>("default"), Is.False);
+            Assert.That(inputSchema["properties"]?["loop_window_frames"]?.Value<int>("default"), Is.EqualTo(30));
+            Assert.That(inputSchema["properties"]?["loop_sample_count"]?.Value<int>("default"), Is.EqualTo(2));
+            JObject seam = (JObject)inputSchema["properties"]?["loop_seam"];
+            CollectionAssert.AreEquivalent(new[] { "pose", "positionXYZ", "RotationY" },
+                seam?["items"]?["enum"]?.Values<string>());
+            Assert.That(inputSchema["properties"]?["speed_mps"]?["minimum"]?.Value<int>(), Is.EqualTo(0));
+            Assert.That(inputSchema["properties"]?["distance_m"]?["minimum"]?.Value<int>(), Is.EqualTo(0));
             Assert.That(generate["inputSchema"]?["properties"]?["analyze"]?.Value<string>("type"), Is.EqualTo("boolean"));
             Assert.That(generate["inputSchema"]?["properties"]?["analyze"]?.Value<bool>("default"), Is.True);
             Assert.That(generate["inputSchema"]?["properties"]?["analysis_option"], Is.Null);
@@ -319,13 +318,149 @@ namespace KimodoUnityBridge.Command.Tests
             Assert.That(get["inputSchema"]["properties"]["request_id"].Value<string>("type"), Is.EqualTo("string"));
             Assert.That(cancel["inputSchema"]["properties"]["request_id"].Value<string>("type"), Is.EqualTo("string"));
 
-            JObject pointExample = ((JArray)generate["examples"]).Values<JObject>()
-                .Select(example => example["arguments"]?["constraints"] as JArray)
-                .Where(items => items != null)
-                .SelectMany(items => items.Values<JObject>())
-                .First(item => item["root"] != null && item["effector"] != null);
-            Assert.That(pointExample["type"], Is.Null);
-            Assert.That(pointExample["pose"], Is.Not.Null);
+            JObject travelExample = ((JArray)generate["examples"]).Values<JObject>()
+                .Select(example => example["arguments"] as JObject)
+                .Single(arguments => arguments.Value<string>("locomotion_mode") == "travel");
+            Assert.That(travelExample["duration_seconds"], Is.Not.Null);
+            Assert.That(travelExample["path_start_angle_degrees"], Is.Not.Null);
+            Assert.That(travelExample["path_end_angle_degrees"], Is.Not.Null);
+
+            JObject raw = Tool(document, "genrate_raw");
+            AssertRequiredProperty(raw, "character");
+            AssertRequiredProperty(raw, "request_json");
+            Assert.That(raw["inputSchema"]?["properties"]?["request_json"]?["oneOf"], Is.Not.Null);
+        }
+
+        [Test]
+        [Category("Generation")]
+        public void FlatGeneration_NormalizationDerivesTravelDistanceAndMergesTargets()
+        {
+            Type context = typeof(command_dispatcher).Assembly.GetType("KimodoUnityBridge.Command.command_context");
+            MethodInfo normalize = context.GetMethod("NormalizeFlatGenerateArguments", BindingFlags.Static | BindingFlags.NonPublic);
+            MethodInfo merge = context.GetMethod("MergeFlatTargets", BindingFlags.Static | BindingFlags.NonPublic);
+            Assert.That(normalize, Is.Not.Null);
+            Assert.That(merge, Is.Not.Null);
+
+            JObject arguments = FlatGenerationArguments();
+            arguments["locomotion_mode"] = "travel";
+            arguments["speed_mps"] = 1.2;
+            arguments["path_start_angle_degrees"] = 0;
+            arguments["path_end_angle_degrees"] = 15;
+            arguments["pose_targets"] = new JArray(new JObject
+            {
+                ["frame"] = 30, ["track"] = "PlayerCharacter.Poses", ["index"] = 1
+            });
+            arguments["root_targets"] = new JArray(new JObject
+            {
+                ["frame"] = 30, ["position"] = new JArray(1, 0, 2), ["rotation"] = new JArray(0, 10, 0)
+            });
+            arguments["effector_targets"] = new JArray(new JObject
+            {
+                ["frame"] = 30, ["joint"] = "right_hand", ["position"] = new JArray(1, 1, 2)
+            });
+
+            JObject normalized = (JObject)InvokePrivate(normalize, arguments);
+            Assert.That(normalized.Value<int>("duration_frames"), Is.EqualTo(120));
+            Assert.That(normalized.Value<double>("distance_m_public"), Is.EqualTo(2.4).Within(1e-6));
+            Assert.That(normalized["path"]?.Value<double>("distance"), Is.EqualTo(2.4).Within(1e-6));
+            Assert.That(normalized["path"]?.Value<double>("start_angle"), Is.EqualTo(0).Within(1e-6));
+            Assert.That(normalized["path"]?.Value<double>("end_angle"), Is.EqualTo(15).Within(1e-6));
+
+            JArray merged = (JArray)InvokePrivate(merge, arguments);
+            Assert.That(merged, Has.Count.EqualTo(1));
+            Assert.That(merged[0]["pose"]?["track"]?.Value<string>(), Is.EqualTo("PlayerCharacter.Poses"));
+            Assert.That(merged[0]["root"]?["position"]?.Count(), Is.EqualTo(3));
+            Assert.That(merged[0]["root"]?["rotation"]?[1]?.Value<int>(), Is.EqualTo(10));
+            Assert.That(merged[0]["effector"]?[0]?["joint"]?.Value<string>(), Is.EqualTo("right_hand"));
+        }
+
+        [Test]
+        [Category("Generation")]
+        public void FlatGeneration_CrossFieldRulesFailBeforeQueueing()
+        {
+            Type context = typeof(command_dispatcher).Assembly.GetType("KimodoUnityBridge.Command.command_context");
+            MethodInfo normalize = context.GetMethod("NormalizeFlatGenerateArguments", BindingFlags.Static | BindingFlags.NonPublic);
+            Assert.That(normalize, Is.Not.Null);
+
+            JObject missingAngles = FlatGenerationArguments();
+            missingAngles["locomotion_mode"] = "travel";
+            missingAngles["distance_m"] = 2.4;
+            Assert.That(InvokePrivateError(normalize, missingAngles).Message,
+                Does.Contain("cannot be inferred").And.Contain("path_start_angle_degrees"));
+
+            JObject mutuallyExclusive = FlatGenerationArguments();
+            mutuallyExclusive["locomotion_mode"] = "travel";
+            mutuallyExclusive["speed_mps"] = 1.2;
+            mutuallyExclusive["distance_m"] = 2.4;
+            mutuallyExclusive["path_start_angle_degrees"] = 0;
+            mutuallyExclusive["path_end_angle_degrees"] = 0;
+            Assert.That(InvokePrivateError(normalize, mutuallyExclusive).Message, Does.Contain("exactly one"));
+
+            JObject inPlaceDistance = FlatGenerationArguments();
+            inPlaceDistance["locomotion_mode"] = "in_place";
+            inPlaceDistance["distance_m"] = 0.25;
+            Assert.That(InvokePrivateError(normalize, inPlaceDistance).Message, Does.Contain("in_place"));
+
+            JObject seamWithoutLoop = FlatGenerationArguments();
+            seamWithoutLoop["loop_seam"] = new JArray("pose");
+            Assert.That(InvokePrivateError(normalize, seamWithoutLoop).Message, Does.Contain("loop_enabled"));
+
+            JObject travelPositionSeam = FlatGenerationArguments();
+            travelPositionSeam["locomotion_mode"] = "travel";
+            travelPositionSeam["speed_mps"] = 1.0;
+            travelPositionSeam["path_start_angle_degrees"] = 0;
+            travelPositionSeam["path_end_angle_degrees"] = 0;
+            travelPositionSeam["loop_enabled"] = true;
+            travelPositionSeam["loop_seam"] = new JArray("positionXYZ");
+            Assert.That(InvokePrivateError(normalize, travelPositionSeam).Message, Does.Contain("positionXYZ"));
+
+            JObject loopWithOut = FlatGenerationArguments();
+            loopWithOut["loop_enabled"] = true;
+            loopWithOut["out_source_clip"] = "WalkOut";
+            Assert.That(InvokePrivateError(normalize, loopWithOut).Message, Does.Contain("out_source_clip"));
+        }
+
+        [Test]
+        [Category("Generation")]
+        public void FlatGeneration_ConflictingSameFrameChannelsAreRejected()
+        {
+            Type context = typeof(command_dispatcher).Assembly.GetType("KimodoUnityBridge.Command.command_context");
+            MethodInfo merge = context.GetMethod("MergeFlatTargets", BindingFlags.Static | BindingFlags.NonPublic);
+            Assert.That(merge, Is.Not.Null);
+            JObject arguments = FlatGenerationArguments();
+            arguments["root_targets"] = new JArray(
+                new JObject { ["frame"] = 12, ["position"] = new JArray(1, 0, 0) },
+                new JObject { ["frame"] = 12, ["position"] = new JArray(2, 0, 0) });
+            InvalidOperationException error = InvokePrivateError(merge, arguments);
+            Assert.That(error.Message, Does.Contain("conflicts").And.Contain("frame 12"));
+        }
+
+        private static JObject FlatGenerationArguments()
+        {
+            return new JObject
+            {
+                ["character"] = "PlayerCharacter",
+                ["prompt"] = "walk forward",
+                ["duration_seconds"] = 2.0,
+                ["locomotion_mode"] = "in_place"
+            };
+        }
+
+        private static object InvokePrivate(MethodInfo method, params object[] arguments)
+        {
+            try
+            {
+                return method.Invoke(null, arguments);
+            }
+            catch (TargetInvocationException error) when (error.InnerException != null)
+            {
+                throw error.InnerException;
+            }
+        }
+
+        private static InvalidOperationException InvokePrivateError(MethodInfo method, params object[] arguments)
+        {
+            return Assert.Throws<InvalidOperationException>(() => { InvokePrivate(method, arguments); });
         }
 
         [Test]
@@ -579,8 +714,23 @@ namespace KimodoUnityBridge.Command.Tests
                 liveGeneration["inputSchema"]?["properties"]?["analyze"],
                 packagedGeneration["inputSchema"]?["properties"]?["analyze"]), Is.True,
                 "The packaged help must expose the same analyze switch and default as the live schema.");
-            Assert.That(liveGeneration["inputSchema"]?["properties"]?["path"]?["properties"]?["relative_offset"], Is.Null);
-            Assert.That(packagedGeneration["inputSchema"]?["properties"]?["path"]?["properties"]?["relative_offset"], Is.Null);
+            foreach (string property in new[]
+            {
+                "duration_seconds", "locomotion_mode", "speed_mps", "distance_m", "path_start_angle_degrees",
+                "path_end_angle_degrees", "loop_enabled", "loop_seam", "pose_targets", "root_targets",
+                "effector_targets", "in_source_clip", "out_source_clip", "inside_source_clip", "output_mode",
+                "output_folder", "output_name"
+            })
+            {
+                Assert.That(JToken.DeepEquals(
+                    liveGeneration["inputSchema"]?["properties"]?[property],
+                    packagedGeneration["inputSchema"]?["properties"]?[property]), Is.True, property);
+            }
+            foreach (string property in new[] { "duration_frames", "loop", "path", "generation", "output", "constraints", "raw_instruction", "variants" })
+            {
+                Assert.That(liveGeneration["inputSchema"]?["properties"]?[property], Is.Null, property);
+                Assert.That(packagedGeneration["inputSchema"]?["properties"]?[property], Is.Null, property);
+            }
             JObject postAnalysis = (JObject)Tool(live, "generation.get")["outputSchema"]?["properties"]?["post_analysis"]?["properties"];
             Assert.That(postAnalysis["analysis_path"]?.Value<string>("type"), Is.EqualTo("string"));
             Assert.That(postAnalysis["result"], Is.Null,
@@ -675,6 +825,8 @@ namespace KimodoUnityBridge.Command.Tests
             var completedSource = new JObject
             {
                 ["status"] = "completed",
+                ["backend_request_json"] = new JObject { ["cmd"] = "generate" },
+                ["backend_request_attachments_base64"] = "AQIDBA==",
                 ["error"] = string.Empty,
                 ["prompt"] = "walk",
                 ["seed"] = 123,
@@ -697,6 +849,12 @@ namespace KimodoUnityBridge.Command.Tests
             Assert.That(completed["clip"]?.Value<int>("end_timeline_frame_60_exclusive"), Is.EqualTo(360));
             Assert.That(completed["clip"]?["duration_frames"], Is.Null);
             Assert.That(completed["inout_sampling"]?["mode"]?.Value<string>(), Is.EqualTo("outside"));
+            Assert.That(completed["backend_request_json"], Is.Null);
+            Assert.That(completed["backend_request_attachments_base64"], Is.Null);
+
+            JObject replayable = (JObject)generationNormalizer.Invoke(null, new object[] { completedSource, "request-123", true });
+            Assert.That(replayable["backend_request_json"]?["cmd"]?.Value<string>(), Is.EqualTo("generate"));
+            Assert.That(replayable.Value<string>("backend_request_attachments_base64"), Is.EqualTo("AQIDBA=="));
 
             var canonicalSource = new JObject
             {

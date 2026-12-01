@@ -136,7 +136,7 @@ schema 中存在某接口，说明接口可用；再通过验收检查确认产�
 
 ## Clip 过渡约束
 
-每个相邻动画 Clip 过渡，都使用 `animation.generate` 的 `inout` 约束显式表达，并为相关 In／Out 边界指定已完成的源 Clip。检查生成结果中的 `inout_sampling`，并评估组装后 Timeline 的衔接处。
+每个相邻动画 Clip 过渡，都使用 `animation.generate` 的 `in_source_clip` 和／或 `out_source_clip` 顶层字段显式表达，并指定已完成的源 Clip。检查生成结果中的 `inout_sampling`，并评估组装后 Timeline 的衔接处。
 
 过渡时间很短时，增加 Outside 的 `window_frames`；有帮助时也增加 `sample_count`，以提供更宽的边界上下文。窗口受源 Clip 可用帧数限制，采样数必须对应不同的模型帧。Outside 会先补入上下文再裁切，并保持请求的输出时长。独立的 `inside` 约束使用原始 AnimationClip 与生成结果重叠范围内的身体姿势；`post_apply` 使用生成轨迹的根 XZ 和 Yaw，同时保留原动画的高度、Pitch/Roll 与身体姿势。根据可用源帧范围和返回的 `inout_sampling` 判断过渡上下文是否足够。
 
@@ -148,7 +148,7 @@ schema 中存在某接口，说明接口可用；再通过验收检查确认产�
 
 ## 生成输出模式
 
-`animation.generate` 默认使用 `output.mode: "auto"`。Auto 会根据绑定角色的 Animator 以及可用的 Avatar／骨架信息选择输出表示。需要 Humanoid 肌肉 Clip 时使用 `humanoid_muscle`；需要直接针对绑定角色骨骼曲线时使用 `character_bone`；需要保留生成模型骨架曲线并跳过重定向时使用 `model_bone`。生成后仍需检查 Clip 与轨道绑定；输出模式不能替代源 Clip 兼容性检查。
+`animation.generate` 使用扁平 UI 字段：`duration_seconds`、`locomotion_mode`、可选速度／距离与路径角度、顶层目标数组和顶层源 Clip 字段。`output_mode` 默认是 `auto`，根据绑定角色 Animator 及可用 Avatar／骨架信息选择输出表示。`genrate_raw` 仅用于重放 `generation.get(include_request_json=true)` 返回的完整后端请求；如果请求带有 KMB 附件清单，将返回的 `backend_request_attachments_base64` 原样作为 `attachments_base64` 传入。
 
 ## Prompt 表述
 

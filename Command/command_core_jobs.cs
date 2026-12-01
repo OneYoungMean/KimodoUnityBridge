@@ -132,7 +132,8 @@ namespace KimodoUnityBridge.Command
         private static void Remember(
             UnityEngine.Object target,
             KimodoEditorGenerationJobSession session,
-            TimelineGenerationTrace timelineGenerationTrace = null)
+            TimelineGenerationTrace timelineGenerationTrace,
+            string command)
         {
             lock (JobsLock)
             {
@@ -140,7 +141,7 @@ namespace KimodoUnityBridge.Command
                 {
                     TrimTerminalGenerationJobsLocked();
                 }
-                Jobs[session.RequestId] = new JobRecord(target, session, timelineGenerationTrace);
+                Jobs[session.RequestId] = new JobRecord(target, session, timelineGenerationTrace, command);
             }
             PersistGenerationJobStatus(session);
         }
@@ -266,6 +267,8 @@ namespace KimodoUnityBridge.Command
                     result["backend_request_json"] = session.BackendRequestJson;
                 }
             }
+            if (includeBackendRequestJson && !string.IsNullOrWhiteSpace(session.BackendRequestAttachmentsBase64))
+                result["backend_request_attachments_base64"] = session.BackendRequestAttachmentsBase64;
             if (session.Payload is KimodoEditorGenerationResult generated)
             {
                 result["seed"] = generated.Seed;
@@ -502,7 +505,11 @@ namespace KimodoUnityBridge.Command
             result.Remove("path");
             result.Remove("generated_asset_path");
 
-            if (!includeRequestJson) result.Remove("backend_request_json");
+            if (!includeRequestJson)
+            {
+                result.Remove("backend_request_json");
+                result.Remove("backend_request_attachments_base64");
+            }
 
             if (result["error"] is JValue errorValue && errorValue.Type == JTokenType.String)
             {
@@ -711,7 +718,7 @@ namespace KimodoUnityBridge.Command
             JObject status = BuildStatus(record, includeBackendRequestJson: true);
             WriteJsonAtomically(GenerationJobPath(timelineSession, jobSession.RequestId), status);
             PersistSessionArtifacts(timelineSession);
-            RecordGenerationTerminalHistory(timelineSession, status);
+            RecordGenerationTerminalHistory(timelineSession, status, record.Command);
             EditorUtility.SetDirty(timelineSession.TimelineAsset);
             AssetDatabase.SaveAssets();
         }

@@ -77,6 +77,7 @@ namespace KimodoBridge
         public int seed = 42;
         [Tooltip("Generate a baseline motion, align its opening window at the loop end, then generate an extended motion and crop the added tail.")]
         public bool generateLoop;
+        [System.NonSerialized] public string[] loopSeamChannels;
         [Tooltip("When looping, copy the first frame's X root position to the loop tail.")]
         public bool loopLockPositionX;
         [Tooltip("When looping, copy the first frame's Y root position to the loop tail.")]

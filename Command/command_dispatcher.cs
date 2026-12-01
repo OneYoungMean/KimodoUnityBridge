@@ -177,6 +177,13 @@ namespace KimodoUnityBridge.Api
             return Command.command_context.AwaitCommandResultAsync(Command.command_context.GenerateAnimationCommand, argumentsJson, initial);
         }
 
+        public static string GenerateRaw(string argumentsJson) =>
+            Command.command_context.InvokeAnimationApi(Command.command_context.GenerateRawCommand, argumentsJson,
+                Command.command_context.GenerateRawAsset);
+
+        public static Task<string> GenerateRawAsync(string argumentsJson) =>
+            Command.command_context.GenerateRawAsync(argumentsJson);
+
         public static string Analysis(string argumentsJson) =>
             Command.command_context.InvokeAnimationApi(Command.command_context.AnimationAnalysisCommand, argumentsJson,
                 Command.command_context.AnimationAnalysis);

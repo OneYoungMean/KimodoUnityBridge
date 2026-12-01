@@ -953,6 +953,34 @@ class QuickServerProtocolV2Tests(unittest.TestCase):
             self.assertEqual(len(warnings), 1)
             self.assertEqual(len(items[0]["source_frame_indices"]), min(samples, expected))
 
+    def test_loop_seam_channels_build_independent_masks(self):
+        motion = self._small_kmb(8)
+        model = SimpleNamespace(fps=30)
+        expected = {
+            ("pose",): ([False, False, False], False, False, len(motion.joint_names) - 1),
+            ("positionXYZ",): ([True, True, True], False, False, 0),
+            ("RotationY",): ([False, False, False], True, False, 0),
+            ("pose", "RotationY"): ([False, False, False], True, False, len(motion.joint_names) - 1),
+        }
+        for channels, (root_position, heading, root_rotation, joint_count) in expected.items():
+            with self.subTest(channels=channels):
+                plan = {
+                    "target_frame_count": 8,
+                    "loop": {"enabled": True, "window_frames": 3, "sample_count": 2,
+                             "seam_channels": list(channels)},
+                }
+                attachments = []
+                with patch.object(kimodo_runtime, "_build_generate_flatbuffer_payload",
+                                  return_value=encode_kmb1(motion)):
+                    items, _ = kimodo_runtime._loop_clip_constraints({}, model, plan, attachments)
+                mask = items[0]["mask"]
+                self.assertEqual(mask["root_position"], root_position)
+                self.assertEqual(mask["root_heading"], heading)
+                self.assertEqual(mask["root_rotation"], root_rotation)
+                self.assertEqual(len(mask["joints"]), joint_count)
+                if channels == ("pose",):
+                    self.assertTrue(all(item["rotation"] for item in mask["joints"]))
+
     def test_heading_only_override_reaches_inside_fullbody_and_loop_references(self):
         from scipy.spatial.transform import Rotation
 

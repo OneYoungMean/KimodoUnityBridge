@@ -296,6 +296,7 @@ namespace KimodoBridge.Editor
             out KimodoEditorGenerationJobSession session,
             out string error,
             string rawGenerateInstructionJson = null,
+            byte[] rawGenerateAttachmentPayload = null,
             KimodoGenerationOutputMode? generationOutputModeOverride = null,
             bool enforceRootMotionLimits = false)
         {
@@ -326,6 +327,7 @@ namespace KimodoBridge.Editor
                             token,
                             timelineClipOverride,
                             rawGenerateInstructionJson: rawGenerateInstructionJson,
+                            rawGenerateAttachmentPayload: rawGenerateAttachmentPayload,
                             generationOutputModeOverride: generationOutputModeOverride,
                             enforceRootMotionLimits: enforceRootMotionLimits);
                         return afterGenerate != null
@@ -903,6 +905,7 @@ namespace KimodoBridge.Editor
             TimelineClip timelineClipOverride = null,
             bool muteDebugTracksBeforeStart = true,
             string rawGenerateInstructionJson = null,
+            byte[] rawGenerateAttachmentPayload = null,
             KimodoGenerationOutputMode? generationOutputModeOverride = null,
             bool enforceRootMotionLimits = false)
         {
@@ -925,7 +928,9 @@ namespace KimodoBridge.Editor
                 token,
                 timelineClipOverride: timelineClipOverride,
                 requestEndpointSample: !KimodoMotionModelProfiles.TryGetArdy(clip.bridgeModelName, out _),
+                disableTimelineInOut: !string.IsNullOrWhiteSpace(rawGenerateInstructionJson),
                 rawGenerateInstructionJson: rawGenerateInstructionJson,
+                rawGenerateAttachmentPayload: rawGenerateAttachmentPayload,
                 generationOutputModeOverride: generationOutputModeOverride ?? KimodoGenerationOutputMode.Auto,
                 enforceRootMotionLimits: enforceRootMotionLimits);
             string modelName = KimodoMotionModelProfiles.NormalizeName(clip.bridgeModelName);

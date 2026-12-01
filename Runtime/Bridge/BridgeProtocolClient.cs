@@ -181,6 +181,7 @@ namespace KimodoBridge
             string mediaPath,
             string person,
             bool enableCamera,
+            double? simulateFreeVramGb,
             CancellationToken token)
         {
             var request = new JObject
@@ -189,6 +190,10 @@ namespace KimodoBridge
                 ["media_path"] = mediaPath ?? string.Empty
             };
             request["enable_camera"] = enableCamera;
+            if (simulateFreeVramGb.HasValue)
+            {
+                request["simulate_free_vram_gb"] = Math.Max(0.0, simulateFreeVramGb.Value);
+            }
             if (!string.IsNullOrWhiteSpace(person))
             {
                 request["person"] = person;
@@ -252,7 +257,9 @@ namespace KimodoBridge
             {
                 if (attachments.Count > 0)
                     throw new InvalidOperationException("Raw generate replay cannot combine with binary KMB constraints.");
-                replayPayload = KimodoRawGenerateInstruction.Parse(request.raw_generate_instruction_json);
+                replayPayload = KimodoRawGenerateInstruction.Parse(
+                    request.raw_generate_instruction_json,
+                    request.raw_generate_attachment_payload);
             }
             var payload = new JObject
             {
@@ -369,7 +376,11 @@ namespace KimodoBridge
             }
 
             byte[] binaryPayload = null;
-            if (attachments.Count > 0)
+            if (replayPayload != null)
+            {
+                binaryPayload = request.raw_generate_attachment_payload;
+            }
+            else if (attachments.Count > 0)
             {
                 var manifest = new JArray();
                 using var stream = new MemoryStream();
@@ -394,6 +405,7 @@ namespace KimodoBridge
             }
 
             string requestJson = payload.ToString(Formatting.None);
+            KimodoBridgeService.GenerationRequestBinaryPayloadContext.Value?.Invoke(binaryPayload);
             KimodoBridgeService.GenerationRequestPayloadContext.Value?.Invoke(requestJson);
             UnityEngine.Debug.Log($"[KimodoBridge] Generate JSON: {requestJson}");
             return SendRequestAsync(host, port, payload, binaryPayload, progress, token, reconnect: true);

@@ -29,6 +29,7 @@ namespace KimodoBridge
         // queries can use one stable identifier across both layers.
         internal static readonly AsyncLocal<string> GenerationTaskIdContext = new AsyncLocal<string>();
         internal static readonly AsyncLocal<Action<string>> GenerationRequestPayloadContext = new AsyncLocal<Action<string>>();
+        internal static readonly AsyncLocal<Action<byte[]>> GenerationRequestBinaryPayloadContext = new AsyncLocal<Action<byte[]>>();
         private sealed class ActiveLogPump
         {
             public string Path = string.Empty;
@@ -176,12 +177,13 @@ namespace KimodoBridge
             string mediaPath,
             string person,
             bool enableCamera,
+            double? simulateFreeVramGb,
             CancellationToken token)
         {
             ThrowIfStopRequested();
             await EnsureConnectedAsync(null, token).ConfigureAwait(false);
             BridgeProtocolResponse response = await protocolClient.AnalyzeMocapAsync(
-                currentHost, currentPort, mediaPath, person, enableCamera, token).ConfigureAwait(false);
+                currentHost, currentPort, mediaPath, person, enableCamera, simulateFreeVramGb, token).ConfigureAwait(false);
             JObject header = RequireDoneResponse(response, "QuickServer returned no Mocap analysis.", "Mocap analysis failed.");
             if (string.Equals(header.Value<string>("output_format"), "kmb_attachments_v1", StringComparison.OrdinalIgnoreCase))
             {

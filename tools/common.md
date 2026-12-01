@@ -136,7 +136,7 @@ For a task that depends on keyframe-level motion:
 
 ## Clip transition constraints
 
-Represent every transition between adjacent animation Clips with `animation.generate`'s `inout` constraint and completed source Clips for the relevant In and/or Out boundaries. Inspect the generated `inout_sampling` and evaluate the assembled Timeline seam.
+Represent every transition between adjacent animation Clips with `animation.generate`'s `in_source_clip` and/or `out_source_clip` fields, referencing completed source Clips. Inspect the generated `inout_sampling` and evaluate the assembled Timeline seam.
 
 When a transition is short, increase the Outside `window_frames` and, where useful, `sample_count` to provide a wider boundary context. The window is capped by available source-Clip frames, and the requested sample count must fit distinct model frames. Outside context is padded and cropped while preserving the requested output duration. The separate `inside` constraint uses the original AnimationClip's overlapping body poses; `post_apply` uses generated root XZ and Yaw while preserving the source height, Pitch/Roll, and body pose. Use the available source range and returned `inout_sampling` to determine whether the transition has enough context for verification.
 
@@ -148,7 +148,7 @@ Reference preparation for `inout`, `inside`, and ARDY Timeline history checks th
 
 ## Generated output mode
 
-`animation.generate` defaults to `output.mode: "auto"`. Auto selects the output representation from the bound character Animator and the available Avatar/skeleton information. Use `humanoid_muscle` when a Humanoid muscle Clip is required, `character_bone` when the result should target the bound character's bone curves, and `model_bone` when the generated model-profile curves should be kept without retargeting. Verify the resulting Clip and binding after generation; the mode is an output choice and does not replace source-Clip compatibility checks.
+`animation.generate` uses flat UI fields: `duration_seconds`, `locomotion_mode`, optional speed/distance and path angles, top-level target arrays, and top-level source Clip fields. `output_mode` defaults to `auto`; it selects the output representation from the bound character Animator and available Avatar/skeleton information. Use `genrate_raw` only to replay the exact backend request returned by `generation.get(include_request_json=true)`; pass its `backend_request_attachments_base64` as `attachments_base64` when the captured request includes a KMB attachment manifest.
 
 ## Prompt wording
 

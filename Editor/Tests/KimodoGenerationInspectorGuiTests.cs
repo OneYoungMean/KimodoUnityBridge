@@ -431,13 +431,13 @@ namespace KimodoBridge.Editor.Tests
             JObject generateSchema = commandSchema["tools"]
                 .First(item => item["name"]?.Value<string>() == "animation.generate") as JObject;
             Assert.That(
-                generateSchema?["inputSchema"]?["properties"]?["output"]?["properties"]?["mode"]?["enum"]
+                generateSchema?["inputSchema"]?["properties"]?["output_mode"]?["enum"]
                     ?.Values<string>(),
                 Does.Contain("auto"));
             JObject commandHelp = JObject.Parse(
                 KimodoUnityBridge.Command.command_context.GetCommandHelp("{\"command\":\"animation.generate\"}"));
             Assert.That(
-                commandHelp["manual"]?["inputSchema"]?["properties"]?["output"]?["properties"]?["mode"]?["default"]
+                commandHelp["manual"]?["inputSchema"]?["properties"]?["output_mode"]?["default"]
                     ?.Value<string>(),
                 Is.EqualTo("auto"));
 

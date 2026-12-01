@@ -417,6 +417,7 @@ namespace KimodoBridge.Editor
             };
 
             generationRequest.raw_generate_instruction_json = request.RawGenerateInstructionJson;
+            generationRequest.raw_generate_attachment_payload = request.RawGenerateAttachmentPayload;
 
             return generationRequest;
         }

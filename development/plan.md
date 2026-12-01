@@ -44,7 +44,7 @@
 
 ## 已确认待实施：`animation.generate` 破坏性升级
 
-状态：用户已认可升级方向；本节只记录计划，尚未修改实现。此次按公开协议重置处理，不保留旧字段别名。
+状态：已实施并完成契约验证（2026-11-26）。此次按公开协议重置处理，不保留旧字段别名；旧命令帮助与示例快照保存在工作区 archive 中供迁移审计。
 
 ### 新契约与语义规则
 
@@ -61,8 +61,8 @@
 ### 原始请求回放
 
 - 新增独立命令 `genrate_raw`（按用户指定的命令名），专用于回放 `generation.get(include_request_json=true)` 返回的原始后端请求。
-- `genrate_raw` 只接收目标角色与原始请求数据，不接受普通生成字段、路径参数或目标约束；回放路径使用独立校验，不能绕过普通命令的输入边界后又混合两套参数。
-- `generation.get` 保留供诊断和回放使用的完整后端请求 JSON，并明确它是后端 payload，不是 `animation.generate` 的公共输入 schema。
+- `genrate_raw` 只接收目标角色、原始请求 JSON 和可选的 `attachments_base64`；二进制附件与 JSON 中的 `kmb_attachments` manifest 成对校验并按原 offset/长度发送，不接受普通生成字段、路径参数或目标约束。
+- `generation.get` 在 `include_request_json=true` 时同时返回 `backend_request_json` 与有附件时的 `backend_request_attachments_base64`，并明确这些字段是后端 payload，不是 `animation.generate` 的公共输入 schema。
 
 ### 受影响接口与维护面
 
@@ -81,7 +81,7 @@
 4. 同步 `pose.analysis`、帮助、打包 `help.json`、中英文工作流文档与示例；旧字段必须被 schema 明确拒绝。
 5. 更新命令 schema 合同、非法组合、目标预览、History 兼容、原始回放和 CLI/UI 请求对齐测试。运行最小相关 Unity Editor 检查及一次生成和回放 smoke test；Unity 命令行一律通过 PowerShell 执行。
 
-完成标准：普通生成只接受新契约；缺失轨迹角度、速度/距离互斥、Loop seam 和 Outside Out 等冲突均能在提交前给出字段级错误；`genrate_raw` 能重放捕获的后端请求；实时 schema、帮助、文档和测试对同一语义保持一致；既有 Session History 仍可读取。
+完成标准：普通生成只接受新契约；缺失轨迹角度、速度/距离互斥、Loop seam 和 Outside Out 等冲突均能在提交前给出字段级错误；`genrate_raw` 能校验并重放带或不带附件的捕获后端请求；实时 schema、帮助、文档和测试对同一语义保持一致；既有 Session History 仍可读取。当前已完成串行 Unity 编译、schema/help 导出、QuickServer 会话测试（132/132）和 Bridge raw replay 契约覆盖；真实模型生成及端到端回放 smoke 仍需可用 QuickServer 模型和 Humanoid 场景后单独执行。
 
 ## 暂缓 TODO：Analysis Picture 行为修复
 
@@ -145,6 +145,8 @@
 - 每个视觉结论都能追溯到实际打开的返回证据。
 
 ## 当前验证记录
+
+- 2026-11-26 raw 回放收尾：`genrate_raw` 读取捕获请求自身的 `stage_plan.loop` 时不再被误判为新的结构化 Loop 覆盖；回放剪辑的 seam 通道也从有效回放计划读取。`KimodoTool.Command.Editor` 与 `KimodoTool.Editor.Tests` 串行构建通过（0 警告、0 错误）；QuickServer 会话测试 132/132 通过；`BridgeProtocolClientTests` 6/6、`GenerationCommands_ShareRequestIdLifecycleContract` 1/1、`AsyncResponseNormalization_RemovesEchoAndUsesOneLifecycleShape` 1/1 通过。`CommandApiGroupContractTests` 18/19 通过，唯一失败为既有 `AnimationClipInspectorApi_UsesOneTypedFactSourceAndReadsBackSettings` 在 `-nographics` 下无法写入 `Transform.RootT.x` 曲线；未执行真实模型/Humanoid 生成与回放 smoke。
 
 - Command 清理收尾（2026-11-02，Unity 2022.3.62f3c1）：Command Editor 与 Editor.Tests 编译通过；7 个不同的定向 EditMode 用例最终均通过，包含 schema/help、loop window、anchor、Root2D helper、keyframe 和 Request lifecycle。`AnimationAnalysis_ArcWalkFixture_WritesCompositePng` 在 `-nographics` 下因无法创建 SceneView 首次失败，随后在图形模式 1/1 通过。`git diff --check` 与活动代码旧符号检查通过；未执行完整回归或生成后播放。
 - 2026-11-01 FullDemo 定向回归（Unity 2022.3.62f3c1）：Command/InOut 单独组 37/37 通过；扩展的 Window、Provider、Generation 与 Command 组 114/117 通过。3 项失败均为 `KimodoConstraintNormalizationUtilityTests.ConstraintInitialization_UsesTimelinePoseForPreviewAndExport` 的 Auto Sample pose 对比；它们不在本次 Window/Transport/Command 改动路径中，且本次未对基线复跑确认。

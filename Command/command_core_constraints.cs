@@ -80,7 +80,7 @@ namespace KimodoUnityBridge.Command
                         out rootPathAnchorRotation);
                 }
                 foreach (JObject item in constraints.OfType<JObject>())
-                    if (item.Property("inout") == null && item["root_path"] == null)
+                    if (item.Property("inout") == null && item.Property("inside") == null && item["root_path"] == null)
                         pointFrames.Add(RequiredNonNegativeFrame(item, "frame"));
                 for (int i = 0; i < constraints.Count; i++)
                 {
@@ -113,7 +113,7 @@ namespace KimodoUnityBridge.Command
                     {
                         throw new InvalidOperationException($"constraints[{i}] must be an object.");
                     }
-                    if (constraint.Property("inout") != null) continue;
+                    if (constraint.Property("inout") != null || constraint.Property("inside") != null) continue;
                     if (constraint["root_path"] is JObject)
                     {
                         if (constraint.Properties().Any(property =>
@@ -181,7 +181,7 @@ namespace KimodoUnityBridge.Command
             // samples are checked after the path reference is resolved.
             for (int i = 0; i < constraints.Count; i++)
             {
-                if (constraints[i] is not JObject item || item.Property("inout") != null)
+                if (constraints[i] is not JObject item || item.Property("inout") != null || item.Property("inside") != null)
                     continue;
                 if (item["root_path"] is JObject)
                 {

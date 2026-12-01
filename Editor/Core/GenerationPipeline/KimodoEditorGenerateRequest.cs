@@ -32,6 +32,7 @@ namespace KimodoBridge.Editor
 
         public string Prompt;
         internal string RawGenerateInstructionJson;
+        internal byte[] RawGenerateAttachmentPayload;
         public string ModelName;
         public KimodoTextEncoderMode TextEncoderMode;
         public int TargetFrameCount;

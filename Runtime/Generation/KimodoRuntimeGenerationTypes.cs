@@ -9,6 +9,7 @@ namespace KimodoBridge
     {
         public string task_id;
         [NonSerialized] public string raw_generate_instruction_json;
+        [NonSerialized] public byte[] raw_generate_attachment_payload;
         public string prompt;
         public float? duration;
         public double time_as_double;
@@ -93,7 +94,9 @@ namespace KimodoBridge
 
     public static class KimodoRawGenerateInstruction
     {
-        public static JObject Parse(string json)
+        public static JObject Parse(string json) => Parse(json, null);
+
+        public static JObject Parse(string json, byte[] attachmentPayload)
         {
             if (string.IsNullOrWhiteSpace(json))
                 throw new InvalidOperationException("raw_instruction.text must contain a generate JSON object.");
@@ -102,11 +105,36 @@ namespace KimodoBridge
             catch (Exception ex) { throw new InvalidOperationException($"raw_instruction.text must be valid JSON: {ex.Message}"); }
             if (!string.Equals(payload.Value<string>("cmd")?.Trim(), "generate", StringComparison.OrdinalIgnoreCase))
                 throw new InvalidOperationException("raw_instruction.text must contain cmd=generate.");
-            if (payload["kmb_attachments"] != null)
-                throw new InvalidOperationException("Raw generate replay cannot use kmb_attachments; the binary payload is not included in JSON.");
             string constraints = payload.Value<string>("constraints_json");
-            if (!string.IsNullOrWhiteSpace(constraints) && constraints.IndexOf("kmb_attachment_v1", StringComparison.OrdinalIgnoreCase) >= 0)
-                throw new InvalidOperationException("Raw generate replay cannot use binary KMB constraints; the attachment bytes are not included in JSON.");
+            JToken manifestToken = payload["kmb_attachments"];
+            int declaredLength = payload.Value<int?>("attachment_byte_length") ?? 0;
+            if (manifestToken is JArray manifest && manifest.Count > 0)
+            {
+                if (attachmentPayload == null || attachmentPayload.Length == 0)
+                    throw new InvalidOperationException("Raw generate request has KMB attachments; pass generation.get.backend_request_attachments_base64 as attachments_base64.");
+                if (declaredLength != attachmentPayload.Length)
+                    throw new InvalidOperationException($"attachments_base64 contains {attachmentPayload.Length} bytes but request_json declares {declaredLength}.");
+                long expectedOffset = 0;
+                for (int index = 0; index < manifest.Count; index++)
+                {
+                    JObject item = manifest[index] as JObject;
+                    if (item == null || item.Value<int?>("index") != index ||
+                        item.Value<long?>("offset") != expectedOffset || item.Value<int?>("byte_length") is not int length || length <= 0)
+                        throw new InvalidOperationException("request_json KMB attachment indices, offsets, and lengths must be contiguous and valid.");
+                    expectedOffset += length;
+                }
+                if (expectedOffset != attachmentPayload.Length)
+                    throw new InvalidOperationException("request_json KMB attachment manifest does not cover attachments_base64.");
+            }
+            else
+            {
+                if (manifestToken != null && manifestToken.Type != JTokenType.Null && manifestToken is not JArray)
+                    throw new InvalidOperationException("request_json kmb_attachments must be an array.");
+                if (declaredLength != 0 || attachmentPayload != null && attachmentPayload.Length > 0)
+                    throw new InvalidOperationException("attachments_base64 requires a non-empty request_json kmb_attachments manifest.");
+                if (!string.IsNullOrWhiteSpace(constraints) && constraints.IndexOf("kmb_attachment_v1", StringComparison.OrdinalIgnoreCase) >= 0)
+                    throw new InvalidOperationException("Raw generate request references binary KMB constraints but has no attachment manifest and payload.");
+            }
             if (payload["analysis_option"] != null)
                 throw new InvalidOperationException("Raw generate replay does not support the removed analysis_option field.");
             string outputFormat = payload.Value<string>("output_format")?.Trim();

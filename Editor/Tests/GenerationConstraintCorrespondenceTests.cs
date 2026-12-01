@@ -490,26 +490,22 @@ namespace KimodoUnityBridge.Command.Tests
         }
 
         [Test]
-        public void GenerateCommand_ExposesInferredPointConstraintSchema()
+        public void GenerateCommand_ExposesFlatTargetSchemas()
         {
             JObject generation = JObject.Parse(command_dispatcher.GetCommandDefinitionsJson())
                 ["tools"]
                 .Values<JObject>()
                 .Single(tool => tool.Value<string>("name") == "animation.generate");
-            JObject constraints = (JObject)generation["inputSchema"]["properties"]["constraints"];
-            JObject point = ((JArray)constraints["items"]["oneOf"])
-                .Values<JObject>()
-                .Single(branch => branch["properties"]?["root"] != null && branch["properties"]?["pose"] != null);
-
-            AssertRequiredProperties(point, "frame");
-            Assert.That(point["properties"]["type"], Is.Null);
-            Assert.That(point["properties"]["root2d"], Is.Null);
-            Assert.That(point["properties"]["effect"], Is.Null);
-            Assert.That(point["properties"]["pose"], Is.Not.Null);
-            Assert.That(point["properties"]["root"], Is.Not.Null);
-            Assert.That(point["properties"]["effector"], Is.Not.Null);
-            Assert.That(point["properties"]["root"]["properties"]["rotation"]["maxItems"].Value<int>(), Is.EqualTo(3));
-            Assert.That(point["oneOf"], Has.Count.EqualTo(3));
+            JObject input = (JObject)generation["inputSchema"];
+            Assert.That(input["properties"]["constraints"], Is.Null);
+            Assert.That(input["properties"]["pose_targets"], Is.Not.Null);
+            Assert.That(input["properties"]["root_targets"], Is.Not.Null);
+            Assert.That(input["properties"]["effector_targets"], Is.Not.Null);
+            AssertRequiredProperties((JObject)input["properties"]["pose_targets"]["items"], "frame", "track", "index");
+            AssertRequiredProperties((JObject)input["properties"]["root_targets"]["items"], "frame");
+            AssertRequiredProperties((JObject)input["properties"]["effector_targets"]["items"], "frame", "joint");
+            Assert.That(input["properties"]["root_targets"]["items"]["properties"]["rotation"]["maxItems"].Value<int>(), Is.EqualTo(3));
+            Assert.That(input["properties"]["effector_targets"]["items"]["properties"]["joint"]["enum"], Is.Not.Null);
         }
 
         [Test]

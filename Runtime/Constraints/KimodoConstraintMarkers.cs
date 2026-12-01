@@ -33,7 +33,8 @@ namespace KimodoBridge
         Smplx = 2,
         Unknown = 3,
         Core27 = 4,
-        Soma30 = 5
+        Soma30 = 5,
+        FlowHmr = 6
     }
 
     public enum KimodoConstraintMode

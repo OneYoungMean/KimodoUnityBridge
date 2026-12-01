@@ -38,26 +38,18 @@ namespace KimodoUnityBridge.Command
                     @"{'clip':'<clip>','settings':{'loop_time':true,'root_motion_enabled':true}}");
                 case PoseAnalysisCommand: return new JArray(
                     Example("Preview a point constraint when pose inspection will help assess the requested result.",
-                        @"{'character':'<character>','constraints':[{'frame':90,'pose':{'track':'<track>','index':0},'root':{'position':[1.1,0,2.4]},'effector':[{'joint':'right_hand','position':[1.2,0.9,2.4]}]}],'combine':false,'camera':{'resolution':[1280,720]}}"),
+                        @"{'character':'<character>','pose_targets':[{'frame':90,'track':'<track>','index':0}],'root_targets':[{'frame':90,'position':[1.1,0,2.4]}],'effector_targets':[{'frame':90,'joint':'right_hand','position':[1.2,0.9,2.4]}],'combine':false,'camera':{'resolution':[1280,720]}}"),
                     Example("Preview a Root2D point constraint and inspect the returned measurements.",
-                        @"{'character':'<character>','constraints':[{'frame':60,'root':{'position':[2.4,0.95,5.0],'rotation':[0,0,0]}}]}"));
+                        @"{'character':'<character>','root_targets':[{'frame':60,'position':[2.4,0.95,5.0],'rotation':[0,0,0]}]}"));
                 case RetargetAnimationCommand: return Examples("Retarget a loaded Clip to another scene character.",
                     @"{'source_character':'<source character>','animation':'<clip>','target_character':'<target character>','output':{'name':'RetargetedMotion'}}");
                 case GenerateAnimationCommand: return new JArray(
                     Example("Submit one Clip request; use the returned request_id with generation.get.",
-                        @"{'character':'<character>','prompt':'<short action for one Clip>','duration_frames':120}"),
-                    Example("Replay the exact server generate JSON returned by generation.get(include_request_json=true).",
-                        @"{'character':'<character>','raw_instruction':{'role':'generate','text':'{""cmd"":""generate"",""prompt"":""walk forward"",""duration"":2.0,""output_format"":""kmb_v1""}'}}"),
-                    Example("Continue a source Clip using its final half-second sampled five times. The source may be a context name, an Assets/Packages path, an AssetDatabase GUID, or a Unity GlobalObjectId; inspect inout_sampling after generation completes.",
-                        @"{'character':'<character>','prompt':'<short action for one Clip>','duration_frames':120,'loop':{'enabled':false},'constraints':[{'inout':{'mode':'outside','in':{'source':{'clip':'<source clip>'},'window_frames':30,'sample_count':5}}}]}"),
-                    Example("Use explicit previous/next Clips as context on both sides; crop context from the returned two-second output.",
-                        @"{'character':'<character>','prompt':'<short action for one Clip>','duration_frames':120,'loop':{'enabled':false},'constraints':[{'inout':{'in':{'source':{'clip':'<previous clip>'},'window_frames':30,'sample_count':5},'out':{'source':{'clip':'<next clip>'},'window_frames':12,'sample_count':3}}}]}"),
-                    Example("Use a source Clip's body poses inside the generated Clip, with optional trajectory post-application.",
-                        @"{'character':'<character>','prompt':'<short action for one Clip>','duration_frames':120,'constraints':[{'inside':{'source':{'clip':'<reference clip>'},'post_apply':true}}]}"),
-                    Example("Create a Root2D constraint from a complete World root transform with Euler rotation in degrees.",
-                        @"{'character':'<character>','prompt':'<short action for one Clip>','duration_frames':120,'constraints':[{'frame':60,'root':{'position':[2.4,0.95,5.0],'rotation':[0,0,0]}}]}"),
-                    Example("Create an IK-solved FullBody constraint from a referenced pose, root override, and hand target.",
-                        @"{'character':'<character>','prompt':'<short action for one Clip>','duration_frames':180,'loop':{'enabled':false},'constraints':[{'frame':90,'pose':{'track':'<pose track>','index':0},'root':{'position':[2.4,0.95,5.0],'rotation':[0,0,0]},'effector':[{'joint':'right_hand','position':[2.55,0.95,5.35]}]}]}"));
+                        @"{'character':'<character>','prompt':'<short action for one Clip>','duration_seconds':2.0,'locomotion_mode':'travel','speed_mps':1.2,'path_start_angle_degrees':0,'path_end_angle_degrees':0}"),
+                    Example("Generate an in-place Clip with explicit loop closure channels.",
+                        @"{'character':'<character>','prompt':'<short action for one Clip>','duration_seconds':2.0,'locomotion_mode':'in_place','loop_enabled':true,'loop_seam':['pose','RotationY']}") );
+                case GenerateRawCommand: return Examples("Replay the exact backend request returned by generation.get(include_request_json=true).",
+                    @"{'character':'<character>','request_json':{'cmd':'generate','prompt':'walk forward','duration':2.0,'output_format':'kmb_v1'}}");
                 case PoseGetCommand: return new JArray(
                     Example("Capture a pose at an absolute Timeline-global frame resolved from session.context or existing analysis.",
                         @"{'source':{'character':'<character>','timeline_frame_60':90}}"),
