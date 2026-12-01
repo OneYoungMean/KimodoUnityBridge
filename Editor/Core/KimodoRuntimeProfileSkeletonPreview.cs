@@ -150,7 +150,27 @@ namespace KimodoBridge.Editor
 
         internal static string ResolveModelGuid(string modelName)
         {
-            return KimodoRigProfileDatabase.ResolveRigTypeFromModelName(modelName) switch
+            KimodoConstraintRigType rigType = KimodoRigProfileDatabase.ResolveRigTypeFromModelName(modelName);
+            if (rigType == KimodoConstraintRigType.FlowHmr)
+            {
+                const string visualFlowHmrPath =
+                    "Packages/com.unity.kimodo_unity_motion_tools/Editor/Model/SMPLH_FlowHMR_Profile_Visual.fbx";
+                string visualFlowHmrGuid = AssetDatabase.AssetPathToGUID(visualFlowHmrPath);
+                if (!string.IsNullOrEmpty(visualFlowHmrGuid))
+                {
+                    return visualFlowHmrGuid;
+                }
+
+                const string profileFlowHmrPath =
+                    "Packages/com.unity.kimodo_unity_motion_tools/Editor/Model/SMPLH_FlowHMR_Profile.fbx";
+                string profileFlowHmrGuid = AssetDatabase.AssetPathToGUID(profileFlowHmrPath);
+                if (!string.IsNullOrEmpty(profileFlowHmrGuid))
+                {
+                    return profileFlowHmrGuid;
+                }
+            }
+
+            return rigType switch
             {
                 KimodoConstraintRigType.Core27 => Core27Guid,
                 KimodoConstraintRigType.G1 => G1Guid,

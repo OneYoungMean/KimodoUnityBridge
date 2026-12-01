@@ -15,6 +15,11 @@ namespace KimodoBridge
             }
 
             string normalized = modelName.Trim().ToLowerInvariant();
+            if (normalized.Contains("flowhmr") || normalized.Contains("smplh"))
+            {
+                return "FlowHMRAvatar";
+            }
+
             if (normalized.Contains("smplx"))
             {
                 return "SMPLXAvatar";

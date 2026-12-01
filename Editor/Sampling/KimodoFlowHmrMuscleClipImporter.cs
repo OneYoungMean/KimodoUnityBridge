@@ -35,22 +35,22 @@ namespace KimodoBridge.Editor
             if (!KimodoRawMotionUtility.TryParseFlatBuffer(bytes, out KimodoRawMotionData motion, out error)) return false;
 
             const int bodyJointCount = 22;
-            // shortcut: the current source Avatar profile is SMPL-X22; SMPL-H fingers
-            // remain at the target Avatar's neutral pose until finger muscle mapping exists.
+            string[] flowHmrJointNames = KimodoRigProfileDatabase.GetJointNamesForModel("flowhmr");
             if (motion.JointCount < bodyJointCount || motion.FrameCount <= 0)
             {
                 error = $"SMPL-H motion needs at least {bodyJointCount} body joints; received {motion.JointCount}.";
                 return false;
             }
-            for (int i = 0; i < bodyJointCount; i++)
+            int availableProfileJoints = Math.Min(motion.JointCount, flowHmrJointNames.Length);
+            for (int i = 0; i < availableProfileJoints; i++)
             {
-                if (!string.Equals(motion.jointNames[i], KimodoRigProfileDatabase.GetJointNamesForModel("smplx")[i], StringComparison.OrdinalIgnoreCase))
+                if (!string.Equals(motion.jointNames[i], flowHmrJointNames[i], StringComparison.OrdinalIgnoreCase))
                 {
-                    error = $"SMPL-H body joint {i} is '{motion.jointNames[i]}', expected the SMPL-X22 order.";
+                    error = $"SMPL-H joint {i} is '{motion.jointNames[i]}', expected FlowHMR profile order.";
                     return false;
                 }
             }
-            if (!KimodoRuntimeAvatarSkeletonBuilder.TryLoadAvatarByModelName("smplx", out Avatar sourceAvatar, out error) ||
+            if (!KimodoRuntimeAvatarSkeletonBuilder.TryLoadAvatarByModelName("flowhmr", out Avatar sourceAvatar, out error) ||
                 !KimodoRetargetAvatarUtility.TryBuildRetargetSkeleton(sourceAvatar, "KimodoFlowHmrSource", out RetargetSkeleton source, out error))
                 return false;
             if (!KimodoRetargetAvatarUtility.TryBuildRetargetSkeleton(targetAvatar, "KimodoFlowHmrTarget", out RetargetSkeleton target, out error))
@@ -61,14 +61,14 @@ namespace KimodoBridge.Editor
 
             try
             {
-                if (!KimodoProfileSkeletonUtility.TryResolveProfileSkeleton("smplx", source,
+                if (!KimodoProfileSkeletonUtility.TryResolveProfileSkeleton("flowhmr", source,
                         out _, out _, out Transform[] joints, out error)) return false;
                 var bindRotations = new Quaternion[joints.Length];
                 for (int i = 0; i < joints.Length; i++)
                 {
                     if (!TryGetBindLocalRotation(source, joints[i], out bindRotations[i]))
                     {
-                        error = $"SMPL-X source Avatar has no bind rotation for '{motion.jointNames[i]}'.";
+                        error = $"FlowHMR source Avatar has no bind rotation for '{motion.jointNames[i]}'.";
                         return false;
                     }
                 }
@@ -97,7 +97,8 @@ namespace KimodoBridge.Editor
                     {
                         return false;
                     }
-                    for (int joint = 0; joint < bodyJointCount; joint++)
+                    int applyJointCount = Math.Min(joints.Length, rotationJoints);
+                    for (int joint = 0; joint < applyJointCount; joint++)
                     {
                         if (!motion.TryReadUnityLocalRotation(poseFrame, joint, rotationJoints, out Quaternion rotation))
                         {

@@ -1,0 +1,994 @@
+; FBX 7.7.0 project file
+; ----------------------------------------------------
+
+FBXHeaderExtension:  {
+	FBXHeaderVersion: 1004
+	FBXVersion: 7700
+	CreationTimeStamp:  {
+		Version: 1000
+		Year: 2026
+		Month: 11
+		Day: 30
+		Hour: 4
+		Minute: 52
+		Second: 58
+		Millisecond: 877
+	}
+	Creator: "FBX SDK/FBX Plugins version 2020.3.2"
+	OtherFlags:  {
+		TCDefinition: 127
+	}
+	SceneInfo: "SceneInfo::GlobalInfo", "UserData" {
+		Type: "UserData"
+		Version: 100
+		MetaData:  {
+			Version: 100
+			Title: "Created by FBX Exporter from Unity Technologies"
+			Subject: ""
+			Author: "Unity Technologies"
+			Keywords: "Nodes Meshes Materials Textures Cameras Lights Skins Animation"
+			Revision: "1.0"
+			Comment: ""
+		}
+		Properties70:  {
+			P: "DocumentUrl", "KString", "Url", "", "C:\nvlab\KimodoUnityBridge_FullDemo\Assets\X1\FlowHMR\qusm9v7t_SMPLH_FlowHMR_Profile.fbx"
+			P: "SrcDocumentUrl", "KString", "Url", "", "C:\nvlab\KimodoUnityBridge_FullDemo\Assets\X1\FlowHMR\qusm9v7t_SMPLH_FlowHMR_Profile.fbx"
+			P: "Original", "Compound", "", ""
+			P: "Original|ApplicationVendor", "KString", "", "", ""
+			P: "Original|ApplicationName", "KString", "", "", "Unity FBX Exporter"
+			P: "Original|ApplicationVersion", "KString", "", "", "4.2.1"
+			P: "Original|DateTime_GMT", "DateTime", "", "", ""
+			P: "Original|FileName", "KString", "", "", ""
+			P: "LastSaved", "Compound", "", ""
+			P: "LastSaved|ApplicationVendor", "KString", "", "", ""
+			P: "LastSaved|ApplicationName", "KString", "", "", "Unity FBX Exporter"
+			P: "LastSaved|ApplicationVersion", "KString", "", "", "4.2.1"
+			P: "LastSaved|DateTime_GMT", "DateTime", "", "", ""
+		}
+	}
+}
+GlobalSettings:  {
+	Version: 1000
+	Properties70:  {
+		P: "UpAxis", "int", "Integer", "",1
+		P: "UpAxisSign", "int", "Integer", "",1
+		P: "FrontAxis", "int", "Integer", "",2
+		P: "FrontAxisSign", "int", "Integer", "",1
+		P: "CoordAxis", "int", "Integer", "",0
+		P: "CoordAxisSign", "int", "Integer", "",1
+		P: "OriginalUpAxis", "int", "Integer", "",-1
+		P: "OriginalUpAxisSign", "int", "Integer", "",1
+		P: "UnitScaleFactor", "double", "Number", "",1
+		P: "OriginalUnitScaleFactor", "double", "Number", "",1
+		P: "AmbientColor", "ColorRGB", "Color", "",0,0,0
+		P: "DefaultCamera", "KString", "", "", "Producer Perspective"
+		P: "TimeMode", "enum", "", "",0
+		P: "TimeProtocol", "enum", "", "",2
+		P: "SnapOnFrameMode", "enum", "", "",0
+		P: "TimeSpanStart", "KTime", "Time", "",0
+		P: "TimeSpanStop", "KTime", "Time", "",46186158000
+		P: "CustomFrameRate", "double", "Number", "",-1
+		P: "TimeMarker", "Compound", "", ""
+		P: "CurrentTimeMarker", "int", "Integer", "",-1
+	}
+}
+
+; Documents Description
+;------------------------------------------------------------------
+
+Documents:  {
+	Count: 1
+	Document: 2501419690192, "Scene", "Scene" {
+		Properties70:  {
+			P: "SourceObject", "object", "", ""
+			P: "ActiveAnimStackName", "KString", "", "", ""
+		}
+		RootNode: 0
+	}
+}
+
+; Document References
+;------------------------------------------------------------------
+
+References:  {
+}
+
+; Object definitions
+;------------------------------------------------------------------
+
+Definitions:  {
+	Version: 100
+	Count: 54
+	ObjectType: "GlobalSettings" {
+		Count: 1
+	}
+	ObjectType: "Model" {
+		Count: 53
+		PropertyTemplate: "FbxNode" {
+			Properties70:  {
+				P: "QuaternionInterpolate", "enum", "", "",0
+				P: "RotationOffset", "Vector3D", "Vector", "",0,0,0
+				P: "RotationPivot", "Vector3D", "Vector", "",0,0,0
+				P: "ScalingOffset", "Vector3D", "Vector", "",0,0,0
+				P: "ScalingPivot", "Vector3D", "Vector", "",0,0,0
+				P: "TranslationActive", "bool", "", "",0
+				P: "TranslationMin", "Vector3D", "Vector", "",0,0,0
+				P: "TranslationMax", "Vector3D", "Vector", "",0,0,0
+				P: "TranslationMinX", "bool", "", "",0
+				P: "TranslationMinY", "bool", "", "",0
+				P: "TranslationMinZ", "bool", "", "",0
+				P: "TranslationMaxX", "bool", "", "",0
+				P: "TranslationMaxY", "bool", "", "",0
+				P: "TranslationMaxZ", "bool", "", "",0
+				P: "RotationOrder", "enum", "", "",0
+				P: "RotationSpaceForLimitOnly", "bool", "", "",0
+				P: "RotationStiffnessX", "double", "Number", "",0
+				P: "RotationStiffnessY", "double", "Number", "",0
+				P: "RotationStiffnessZ", "double", "Number", "",0
+				P: "AxisLen", "double", "Number", "",10
+				P: "PreRotation", "Vector3D", "Vector", "",0,0,0
+				P: "PostRotation", "Vector3D", "Vector", "",0,0,0
+				P: "RotationActive", "bool", "", "",0
+				P: "RotationMin", "Vector3D", "Vector", "",0,0,0
+				P: "RotationMax", "Vector3D", "Vector", "",0,0,0
+				P: "RotationMinX", "bool", "", "",0
+				P: "RotationMinY", "bool", "", "",0
+				P: "RotationMinZ", "bool", "", "",0
+				P: "RotationMaxX", "bool", "", "",0
+				P: "RotationMaxY", "bool", "", "",0
+				P: "RotationMaxZ", "bool", "", "",0
+				P: "InheritType", "enum", "", "",0
+				P: "ScalingActive", "bool", "", "",0
+				P: "ScalingMin", "Vector3D", "Vector", "",0,0,0
+				P: "ScalingMax", "Vector3D", "Vector", "",1,1,1
+				P: "ScalingMinX", "bool", "", "",0
+				P: "ScalingMinY", "bool", "", "",0
+				P: "ScalingMinZ", "bool", "", "",0
+				P: "ScalingMaxX", "bool", "", "",0
+				P: "ScalingMaxY", "bool", "", "",0
+				P: "ScalingMaxZ", "bool", "", "",0
+				P: "GeometricTranslation", "Vector3D", "Vector", "",0,0,0
+				P: "GeometricRotation", "Vector3D", "Vector", "",0,0,0
+				P: "GeometricScaling", "Vector3D", "Vector", "",1,1,1
+				P: "MinDampRangeX", "double", "Number", "",0
+				P: "MinDampRangeY", "double", "Number", "",0
+				P: "MinDampRangeZ", "double", "Number", "",0
+				P: "MaxDampRangeX", "double", "Number", "",0
+				P: "MaxDampRangeY", "double", "Number", "",0
+				P: "MaxDampRangeZ", "double", "Number", "",0
+				P: "MinDampStrengthX", "double", "Number", "",0
+				P: "MinDampStrengthY", "double", "Number", "",0
+				P: "MinDampStrengthZ", "double", "Number", "",0
+				P: "MaxDampStrengthX", "double", "Number", "",0
+				P: "MaxDampStrengthY", "double", "Number", "",0
+				P: "MaxDampStrengthZ", "double", "Number", "",0
+				P: "PreferedAngleX", "double", "Number", "",0
+				P: "PreferedAngleY", "double", "Number", "",0
+				P: "PreferedAngleZ", "double", "Number", "",0
+				P: "LookAtProperty", "object", "", ""
+				P: "UpVectorProperty", "object", "", ""
+				P: "Show", "bool", "", "",1
+				P: "NegativePercentShapeSupport", "bool", "", "",1
+				P: "DefaultAttributeIndex", "int", "Integer", "",-1
+				P: "Freeze", "bool", "", "",0
+				P: "LODBox", "bool", "", "",0
+				P: "Lcl Translation", "Lcl Translation", "", "A",0,0,0
+				P: "Lcl Rotation", "Lcl Rotation", "", "A",0,0,0
+				P: "Lcl Scaling", "Lcl Scaling", "", "A",1,1,1
+				P: "Visibility", "Visibility", "", "A",1
+				P: "Visibility Inheritance", "Visibility Inheritance", "", "",1
+			}
+		}
+	}
+}
+
+; Object properties
+;------------------------------------------------------------------
+
+Objects:  {
+	Model: 2500589221296, "Model::FlowHMR_smplh52_neutral", "Null" {
+		Version: 232
+		Properties70:  {
+			P: "RotationOrder", "enum", "", "",4
+			P: "RotationActive", "bool", "", "",1
+			P: "InheritType", "enum", "", "",1
+			P: "ScalingMax", "Vector3D", "Vector", "",0,0,0
+		}
+		Shading: Y
+		Culling: "CullingOff"
+	}
+	Model: 2500589223296, "Model::pelvis", "Null" {
+		Version: 232
+		Properties70:  {
+			P: "RotationOrder", "enum", "", "",4
+			P: "RotationActive", "bool", "", "",1
+			P: "InheritType", "enum", "", "",1
+			P: "ScalingMax", "Vector3D", "Vector", "",0,0,0
+		}
+		Shading: Y
+		Culling: "CullingOff"
+	}
+	Model: 2500589225296, "Model::left_hip", "Null" {
+		Version: 232
+		Properties70:  {
+			P: "RotationOrder", "enum", "", "",4
+			P: "RotationActive", "bool", "", "",1
+			P: "InheritType", "enum", "", "",1
+			P: "ScalingMax", "Vector3D", "Vector", "",0,0,0
+			P: "Lcl Translation", "Lcl Translation", "", "A",6.95197433233261,-9.14062261581421,-0.681533850729465
+		}
+		Shading: Y
+		Culling: "CullingOff"
+	}
+	Model: 2500589217296, "Model::left_knee", "Null" {
+		Version: 232
+		Properties70:  {
+			P: "RotationOrder", "enum", "", "",4
+			P: "RotationActive", "bool", "", "",1
+			P: "InheritType", "enum", "", "",1
+			P: "ScalingMax", "Vector3D", "Vector", "",0,0,0
+			P: "Lcl Translation", "Lcl Translation", "", "A",3.427654504776,-37.5198572874069,-0.449580140411854
+		}
+		Shading: Y
+		Culling: "CullingOff"
+	}
+	Model: 2500589233296, "Model::left_ankle", "Null" {
+		Version: 232
+		Properties70:  {
+			P: "RotationOrder", "enum", "", "",4
+			P: "RotationActive", "bool", "", "",1
+			P: "InheritType", "enum", "", "",1
+			P: "ScalingMax", "Vector3D", "Vector", "",0,0,0
+			P: "Lcl Translation", "Lcl Translation", "", "A",-1.35957002639771,-39.7960484027863,-4.3693333864212
+		}
+		Shading: Y
+		Culling: "CullingOff"
+	}
+	Model: 2500589219296, "Model::left_foot", "Null" {
+		Version: 232
+		Properties70:  {
+			P: "RotationOrder", "enum", "", "",4
+			P: "RotationActive", "bool", "", "",1
+			P: "InheritType", "enum", "", "",1
+			P: "ScalingMax", "Vector3D", "Vector", "",0,0,0
+			P: "Lcl Translation", "Lcl Translation", "", "A",2.63581424951553,-5.57907819747925,11.9288399815559
+		}
+		Shading: Y
+		Culling: "CullingOff"
+	}
+	Model: 2500589235296, "Model::right_hip", "Null" {
+		Version: 232
+		Properties70:  {
+			P: "RotationOrder", "enum", "", "",4
+			P: "RotationActive", "bool", "", "",1
+			P: "InheritType", "enum", "", "",1
+			P: "ScalingMax", "Vector3D", "Vector", "",0,0,0
+			P: "Lcl Translation", "Lcl Translation", "", "A",-6.7670464515686,-9.05216932296753,-0.431982427835464
+		}
+		Shading: Y
+		Culling: "CullingOff"
+	}
+	Model: 2500589227296, "Model::right_knee", "Null" {
+		Version: 232
+		Properties70:  {
+			P: "RotationOrder", "enum", "", "",4
+			P: "RotationActive", "bool", "", "",1
+			P: "InheritType", "enum", "", "",1
+			P: "ScalingMax", "Vector3D", "Vector", "",0,0,0
+			P: "Lcl Translation", "Lcl Translation", "", "A",-3.82900610566139,-38.256898522377,-0.885002594441175
+		}
+		Shading: Y
+		Culling: "CullingOff"
+	}
+	Model: 2500589237296, "Model::right_ankle", "Null" {
+		Version: 232
+		Properties70:  {
+			P: "RotationOrder", "enum", "", "",4
+			P: "RotationActive", "bool", "", "",1
+			P: "InheritType", "enum", "", "",1
+			P: "ScalingMax", "Vector3D", "Vector", "",0,0,0
+			P: "Lcl Translation", "Lcl Translation", "", "A",1.57737731933594,-39.8414611816406,-4.23117987811565
+		}
+		Shading: Y
+		Culling: "CullingOff"
+	}
+	Model: 2493764477152, "Model::right_foot", "Null" {
+		Version: 232
+		Properties70:  {
+			P: "RotationOrder", "enum", "", "",4
+			P: "RotationActive", "bool", "", "",1
+			P: "InheritType", "enum", "", "",1
+			P: "ScalingMax", "Vector3D", "Vector", "",0,0,0
+			P: "Lcl Translation", "Lcl Translation", "", "A",-2.53717601299286,-4.81439828872681,12.3347952961922
+		}
+		Shading: Y
+		Culling: "CullingOff"
+	}
+	Model: 2501420976080, "Model::spine1", "Null" {
+		Version: 232
+		Properties70:  {
+			P: "RotationOrder", "enum", "", "",4
+			P: "RotationActive", "bool", "", "",1
+			P: "InheritType", "enum", "", "",1
+			P: "ScalingMax", "Vector3D", "Vector", "",0,0,0
+			P: "Lcl Translation", "Lcl Translation", "", "A",-0.253286212682724,10.896322876215,-2.6696315035224
+		}
+		Shading: Y
+		Culling: "CullingOff"
+	}
+	Model: 2501420978080, "Model::spine2", "Null" {
+		Version: 232
+		Properties70:  {
+			P: "RotationOrder", "enum", "", "",4
+			P: "RotationActive", "bool", "", "",1
+			P: "InheritType", "enum", "", "",1
+			P: "ScalingMax", "Vector3D", "Vector", "",0,0,0
+			P: "Lcl Translation", "Lcl Translation", "", "A",0.54870368912816,13.5180428624153,0.109247211366892
+		}
+		Shading: Y
+		Culling: "CullingOff"
+	}
+	Model: 2501420980080, "Model::spine3", "Null" {
+		Version: 232
+		Properties70:  {
+			P: "RotationOrder", "enum", "", "",4
+			P: "RotationActive", "bool", "", "",1
+			P: "InheritType", "enum", "", "",1
+			P: "ScalingMax", "Vector3D", "Vector", "",0,0,0
+			P: "Lcl Translation", "Lcl Translation", "", "A",0.145700573921204,5.29222339391708,2.54245661199093
+		}
+		Shading: Y
+		Culling: "CullingOff"
+	}
+	Model: 2501420974080, "Model::neck", "Null" {
+		Version: 232
+		Properties70:  {
+			P: "RotationOrder", "enum", "", "",4
+			P: "RotationActive", "bool", "", "",1
+			P: "InheritType", "enum", "", "",1
+			P: "ScalingMax", "Vector3D", "Vector", "",0,0,0
+			P: "Lcl Translation", "Lcl Translation", "", "A",-0.277839973568916,21.3870361447334,-4.28570322692394
+		}
+		Shading: Y
+		Culling: "CullingOff"
+	}
+	Model: 2501420982080, "Model::head", "Null" {
+		Version: 232
+		Properties70:  {
+			P: "RotationOrder", "enum", "", "",4
+			P: "RotationActive", "bool", "", "",1
+			P: "InheritType", "enum", "", "",1
+			P: "ScalingMax", "Vector3D", "Vector", "",0,0,0
+			P: "Lcl Translation", "Lcl Translation", "", "A",0.515184178948402,6.49695992469788,5.13489693403244
+		}
+		Shading: Y
+		Culling: "CullingOff"
+	}
+	Model: 2501420984080, "Model::left_collar", "Null" {
+		Version: 232
+		Properties70:  {
+			P: "RotationOrder", "enum", "", "",4
+			P: "RotationActive", "bool", "", "",1
+			P: "InheritType", "enum", "", "",1
+			P: "ScalingMax", "Vector3D", "Vector", "",0,0,0
+			P: "Lcl Translation", "Lcl Translation", "", "A",7.88447260856628,12.1749296784401,-3.40896025300026
+		}
+		Shading: Y
+		Culling: "CullingOff"
+	}
+	Model: 2501420970080, "Model::left_shoulder", "Null" {
+		Version: 232
+		Properties70:  {
+			P: "RotationOrder", "enum", "", "",4
+			P: "RotationActive", "bool", "", "",1
+			P: "InheritType", "enum", "", "",1
+			P: "ScalingMax", "Vector3D", "Vector", "",0,0,0
+			P: "Lcl Translation", "Lcl Translation", "", "A",9.09769311547279,3.04689109325409,-0.886815413832664
+		}
+		Shading: Y
+		Culling: "CullingOff"
+	}
+	Model: 2501420986080, "Model::left_elbow", "Null" {
+		Version: 232
+		Properties70:  {
+			P: "RotationOrder", "enum", "", "",4
+			P: "RotationActive", "bool", "", "",1
+			P: "InheritType", "enum", "", "",1
+			P: "ScalingMax", "Vector3D", "Vector", "",0,0,0
+			P: "Lcl Translation", "Lcl Translation", "", "A",25.9612202644348,-1.27720832824707,-2.74564363062382
+		}
+		Shading: Y
+		Culling: "CullingOff"
+	}
+	Model: 2501420972080, "Model::left_wrist", "Null" {
+		Version: 232
+		Properties70:  {
+			P: "RotationOrder", "enum", "", "",4
+			P: "RotationActive", "bool", "", "",1
+			P: "InheritType", "enum", "", "",1
+			P: "ScalingMax", "Vector3D", "Vector", "",0,0,0
+			P: "Lcl Translation", "Lcl Translation", "", "A",24.9233603477478,0.898604094982147,-0.117091462016106
+		}
+		Shading: Y
+		Culling: "CullingOff"
+	}
+	Model: 2501420994080, "Model::left_index1", "Null" {
+		Version: 232
+		Properties70:  {
+			P: "RotationOrder", "enum", "", "",4
+			P: "RotationActive", "bool", "", "",1
+			P: "InheritType", "enum", "", "",1
+			P: "ScalingMax", "Vector3D", "Vector", "",0,0,0
+			P: "Lcl Translation", "Lcl Translation", "", "A",10.2483868598938,-0.898128747940063,2.14914176613092
+		}
+		Shading: Y
+		Culling: "CullingOff"
+	}
+	Model: 2501421002080, "Model::left_index2", "Null" {
+		Version: 232
+		Properties70:  {
+			P: "RotationOrder", "enum", "", "",4
+			P: "RotationActive", "bool", "", "",1
+			P: "InheritType", "enum", "", "",1
+			P: "ScalingMax", "Vector3D", "Vector", "",0,0,0
+			P: "Lcl Translation", "Lcl Translation", "", "A",3.18000316619873,0.29318779706955,0.326607376337051
+		}
+		Shading: Y
+		Culling: "CullingOff"
+	}
+	Model: 2501420996080, "Model::left_index3", "Null" {
+		Version: 232
+		Properties70:  {
+			P: "RotationOrder", "enum", "", "",4
+			P: "RotationActive", "bool", "", "",1
+			P: "InheritType", "enum", "", "",1
+			P: "ScalingMax", "Vector3D", "Vector", "",0,0,0
+			P: "Lcl Translation", "Lcl Translation", "", "A",2.23959684371948,-0.172784924507141,0.0648198649287224
+		}
+		Shading: Y
+		Culling: "CullingOff"
+	}
+	Model: 2501420988080, "Model::left_middle1", "Null" {
+		Version: 232
+		Properties70:  {
+			P: "RotationOrder", "enum", "", "",4
+			P: "RotationActive", "bool", "", "",1
+			P: "InheritType", "enum", "", "",1
+			P: "ScalingMax", "Vector3D", "Vector", "",0,0,0
+			P: "Lcl Translation", "Lcl Translation", "", "A",10.977977514267,-0.611500442028046,-0.132188200950623
+		}
+		Shading: Y
+		Culling: "CullingOff"
+	}
+	Model: 2501420998080, "Model::left_middle2", "Null" {
+		Version: 232
+		Properties70:  {
+			P: "RotationOrder", "enum", "", "",4
+			P: "RotationActive", "bool", "", "",1
+			P: "InheritType", "enum", "", "",1
+			P: "ScalingMax", "Vector3D", "Vector", "",0,0,0
+			P: "Lcl Translation", "Lcl Translation", "", "A",3.05149555206299,0.121995806694031,-0.406908988952637
+		}
+		Shading: Y
+		Culling: "CullingOff"
+	}
+	Model: 2501421000080, "Model::left_middle3", "Null" {
+		Version: 232
+		Properties70:  {
+			P: "RotationOrder", "enum", "", "",4
+			P: "RotationActive", "bool", "", "",1
+			P: "InheritType", "enum", "", "",1
+			P: "ScalingMax", "Vector3D", "Vector", "",0,0,0
+			P: "Lcl Translation", "Lcl Translation", "", "A",2.35494375228882,-0.148463249206543,-0.348851084709167
+		}
+		Shading: Y
+		Culling: "CullingOff"
+	}
+	Model: 2501421004080, "Model::left_pinky1", "Null" {
+		Version: 232
+		Properties70:  {
+			P: "RotationOrder", "enum", "", "",4
+			P: "RotationActive", "bool", "", "",1
+			P: "InheritType", "enum", "", "",1
+			P: "ScalingMax", "Vector3D", "Vector", "",0,0,0
+			P: "Lcl Translation", "Lcl Translation", "", "A",8.46066474914551,-1.38484984636307,-4.06198911368847
+		}
+		Shading: Y
+		Culling: "CullingOff"
+	}
+	Model: 2501420990080, "Model::left_pinky2", "Null" {
+		Version: 232
+		Properties70:  {
+			P: "RotationOrder", "enum", "", "",4
+			P: "RotationActive", "bool", "", "",1
+			P: "InheritType", "enum", "", "",1
+			P: "ScalingMax", "Vector3D", "Vector", "",0,0,0
+			P: "Lcl Translation", "Lcl Translation", "", "A",1.58023238182068,-0.0398680567741394,-1.08264312148094
+		}
+		Shading: Y
+		Culling: "CullingOff"
+	}
+	Model: 2501421006080, "Model::left_pinky3", "Null" {
+		Version: 232
+		Properties70:  {
+			P: "RotationOrder", "enum", "", "",4
+			P: "RotationActive", "bool", "", "",1
+			P: "InheritType", "enum", "", "",1
+			P: "ScalingMax", "Vector3D", "Vector", "",0,0,0
+			P: "Lcl Translation", "Lcl Translation", "", "A",1.58799886703491,-0.125087797641754,-1.01315155625343
+		}
+		Shading: Y
+		Culling: "CullingOff"
+	}
+	Model: 2501420992080, "Model::left_ring1", "Null" {
+		Version: 232
+		Properties70:  {
+			P: "RotationOrder", "enum", "", "",4
+			P: "RotationActive", "bool", "", "",1
+			P: "InheritType", "enum", "", "",1
+			P: "ScalingMax", "Vector3D", "Vector", "",0,0,0
+			P: "Lcl Translation", "Lcl Translation", "", "A",9.7811758518219,-0.874921679496765,-2.43096388876438
+		}
+		Shading: Y
+		Culling: "CullingOff"
+	}
+	Model: 2501421008080, "Model::left_ring2", "Null" {
+		Version: 232
+		Properties70:  {
+			P: "RotationOrder", "enum", "", "",4
+			P: "RotationActive", "bool", "", "",1
+			P: "InheritType", "enum", "", "",1
+			P: "ScalingMax", "Vector3D", "Vector", "",0,0,0
+			P: "Lcl Translation", "Lcl Translation", "", "A",2.78343558311462,0.164401531219482,-0.43729841709137
+		}
+		Shading: Y
+		Culling: "CullingOff"
+	}
+	Model: 2501421022080, "Model::left_ring3", "Null" {
+		Version: 232
+		Properties70:  {
+			P: "RotationOrder", "enum", "", "",4
+			P: "RotationActive", "bool", "", "",1
+			P: "InheritType", "enum", "", "",1
+			P: "ScalingMax", "Vector3D", "Vector", "",0,0,0
+			P: "Lcl Translation", "Lcl Translation", "", "A",2.26621031761169,-0.138789415359497,-0.647664815187454
+		}
+		Shading: Y
+		Culling: "CullingOff"
+	}
+	Model: 2501421012080, "Model::left_thumb1", "Null" {
+		Version: 232
+		Properties70:  {
+			P: "RotationOrder", "enum", "", "",4
+			P: "RotationActive", "bool", "", "",1
+			P: "InheritType", "enum", "", "",1
+			P: "ScalingMax", "Vector3D", "Vector", "",0,0,0
+			P: "Lcl Translation", "Lcl Translation", "", "A",4.19333577156067,-1.99462622404099,2.65372022986412
+		}
+		Shading: Y
+		Culling: "CullingOff"
+	}
+	Model: 2501421014080, "Model::left_thumb2", "Null" {
+		Version: 232
+		Properties70:  {
+			P: "RotationOrder", "enum", "", "",4
+			P: "RotationActive", "bool", "", "",1
+			P: "InheritType", "enum", "", "",1
+			P: "ScalingMax", "Vector3D", "Vector", "",0,0,0
+			P: "Lcl Translation", "Lcl Translation", "", "A",1.77009701728821,0.176753103733063,2.4199690669775
+		}
+		Shading: Y
+		Culling: "CullingOff"
+	}
+	Model: 2501421024080, "Model::left_thumb3", "Null" {
+		Version: 232
+		Properties70:  {
+			P: "RotationOrder", "enum", "", "",4
+			P: "RotationActive", "bool", "", "",1
+			P: "InheritType", "enum", "", "",1
+			P: "ScalingMax", "Vector3D", "Vector", "",0,0,0
+			P: "Lcl Translation", "Lcl Translation", "", "A",2.12315917015076,-0.360730290412903,1.48685220628977
+		}
+		Shading: Y
+		Culling: "CullingOff"
+	}
+	Model: 2501421018080, "Model::right_collar", "Null" {
+		Version: 232
+		Properties70:  {
+			P: "RotationOrder", "enum", "", "",4
+			P: "RotationActive", "bool", "", "",1
+			P: "InheritType", "enum", "", "",1
+			P: "ScalingMax", "Vector3D", "Vector", "",0,0,0
+			P: "Lcl Translation", "Lcl Translation", "", "A",-8.17591920495033,11.8832841515541,-3.86152788996696
+		}
+		Shading: Y
+		Culling: "CullingOff"
+	}
+	Model: 2501421016080, "Model::right_shoulder", "Null" {
+		Version: 232
+		Properties70:  {
+			P: "RotationOrder", "enum", "", "",4
+			P: "RotationActive", "bool", "", "",1
+			P: "InheritType", "enum", "", "",1
+			P: "ScalingMax", "Vector3D", "Vector", "",0,0,0
+			P: "Lcl Translation", "Lcl Translation", "", "A",-9.60123836994171,3.25511693954468,-0.914307218044996
+		}
+		Shading: Y
+		Culling: "CullingOff"
+	}
+	Model: 2501421020080, "Model::right_elbow", "Null" {
+		Version: 232
+		Properties70:  {
+			P: "RotationOrder", "enum", "", "",4
+			P: "RotationActive", "bool", "", "",1
+			P: "InheritType", "enum", "", "",1
+			P: "ScalingMax", "Vector3D", "Vector", "",0,0,0
+			P: "Lcl Translation", "Lcl Translation", "", "A",-25.3741949796677,-1.33292376995087,-2.14009806513786
+		}
+		Shading: Y
+		Culling: "CullingOff"
+	}
+	Model: 2501421010080, "Model::right_wrist", "Null" {
+		Version: 232
+		Properties70:  {
+			P: "RotationOrder", "enum", "", "",4
+			P: "RotationActive", "bool", "", "",1
+			P: "InheritType", "enum", "", "",1
+			P: "ScalingMax", "Vector3D", "Vector", "",0,0,0
+			P: "Lcl Translation", "Lcl Translation", "", "A",-25.5298107862473,0.7772296667099,-0.555919855833054
+		}
+		Shading: Y
+		Culling: "CullingOff"
+	}
+	Model: 2501421026080, "Model::right_index1", "Null" {
+		Version: 232
+		Properties70:  {
+			P: "RotationOrder", "enum", "", "",4
+			P: "RotationActive", "bool", "", "",1
+			P: "InheritType", "enum", "", "",1
+			P: "ScalingMax", "Vector3D", "Vector", "",0,0,0
+			P: "Lcl Translation", "Lcl Translation", "", "A",-9.92985963821411,-0.864869356155396,2.46351435780525
+		}
+		Shading: Y
+		Culling: "CullingOff"
+	}
+	Model: 2501421032080, "Model::right_index2", "Null" {
+		Version: 232
+		Properties70:  {
+			P: "RotationOrder", "enum", "", "",4
+			P: "RotationActive", "bool", "", "",1
+			P: "InheritType", "enum", "", "",1
+			P: "ScalingMax", "Vector3D", "Vector", "",0,0,0
+			P: "Lcl Translation", "Lcl Translation", "", "A",-3.21809053421021,0.28994232416153,0.236768461763859
+		}
+		Shading: Y
+		Culling: "CullingOff"
+	}
+	Model: 2501421028080, "Model::right_index3", "Null" {
+		Version: 232
+		Properties70:  {
+			P: "RotationOrder", "enum", "", "",4
+			P: "RotationActive", "bool", "", "",1
+			P: "InheritType", "enum", "", "",1
+			P: "ScalingMax", "Vector3D", "Vector", "",0,0,0
+			P: "Lcl Translation", "Lcl Translation", "", "A",-2.22954750061035,-0.177858769893646,-0.0383490696549416
+		}
+		Shading: Y
+		Culling: "CullingOff"
+	}
+	Model: 2501421030080, "Model::right_middle1", "Null" {
+		Version: 232
+		Properties70:  {
+			P: "RotationOrder", "enum", "", "",4
+			P: "RotationActive", "bool", "", "",1
+			P: "InheritType", "enum", "", "",1
+			P: "ScalingMax", "Vector3D", "Vector", "",0,0,0
+			P: "Lcl Translation", "Lcl Translation", "", "A",-10.7156872749329,-0.547736883163452,0.0782467424869537
+		}
+		Shading: Y
+		Culling: "CullingOff"
+	}
+	Model: 2501421082416, "Model::right_middle2", "Null" {
+		Version: 232
+		Properties70:  {
+			P: "RotationOrder", "enum", "", "",4
+			P: "RotationActive", "bool", "", "",1
+			P: "InheritType", "enum", "", "",1
+			P: "ScalingMax", "Vector3D", "Vector", "",0,0,0
+			P: "Lcl Translation", "Lcl Translation", "", "A",-3.03479433059692,0.145347416400909,-0.416049733757973
+		}
+		Shading: Y
+		Culling: "CullingOff"
+	}
+	Model: 2501421076416, "Model::right_middle3", "Null" {
+		Version: 232
+		Properties70:  {
+			P: "RotationOrder", "enum", "", "",4
+			P: "RotationActive", "bool", "", "",1
+			P: "InheritType", "enum", "", "",1
+			P: "ScalingMax", "Vector3D", "Vector", "",0,0,0
+			P: "Lcl Translation", "Lcl Translation", "", "A",-2.31370329856873,-0.142611563205719,-0.391405820846558
+		}
+		Shading: Y
+		Culling: "CullingOff"
+	}
+	Model: 2501421078416, "Model::right_pinky1", "Null" {
+		Version: 232
+		Properties70:  {
+			P: "RotationOrder", "enum", "", "",4
+			P: "RotationActive", "bool", "", "",1
+			P: "InheritType", "enum", "", "",1
+			P: "ScalingMax", "Vector3D", "Vector", "",0,0,0
+			P: "Lcl Translation", "Lcl Translation", "", "A",-8.30303430557251,-1.3642281293869,-3.93649823963642
+		}
+		Shading: Y
+		Culling: "CullingOff"
+	}
+	Model: 2501421080416, "Model::right_pinky2", "Null" {
+		Version: 232
+		Properties70:  {
+			P: "RotationOrder", "enum", "", "",4
+			P: "RotationActive", "bool", "", "",1
+			P: "InheritType", "enum", "", "",1
+			P: "ScalingMax", "Vector3D", "Vector", "",0,0,0
+			P: "Lcl Translation", "Lcl Translation", "", "A",-1.56322121620178,-0.0323370099067688,-1.11265107989311
+		}
+		Shading: Y
+		Culling: "CullingOff"
+	}
+	Model: 2501421070416, "Model::right_pinky3", "Null" {
+		Version: 232
+		Properties70:  {
+			P: "RotationOrder", "enum", "", "",4
+			P: "RotationActive", "bool", "", "",1
+			P: "InheritType", "enum", "", "",1
+			P: "ScalingMax", "Vector3D", "Vector", "",0,0,0
+			P: "Lcl Translation", "Lcl Translation", "", "A",-1.57150626182556,-0.103907287120819,-1.01139917969704
+		}
+		Shading: Y
+		Culling: "CullingOff"
+	}
+	Model: 2501421074416, "Model::right_ring1", "Null" {
+		Version: 232
+		Properties70:  {
+			P: "RotationOrder", "enum", "", "",4
+			P: "RotationActive", "bool", "", "",1
+			P: "InheritType", "enum", "", "",1
+			P: "ScalingMax", "Vector3D", "Vector", "",0,0,0
+			P: "Lcl Translation", "Lcl Translation", "", "A",-9.57894325256348,-0.826595723628998,-2.2902075201273
+		}
+		Shading: Y
+		Culling: "CullingOff"
+	}
+	Model: 2501421068416, "Model::right_ring2", "Null" {
+		Version: 232
+		Properties70:  {
+			P: "RotationOrder", "enum", "", "",4
+			P: "RotationActive", "bool", "", "",1
+			P: "InheritType", "enum", "", "",1
+			P: "ScalingMax", "Vector3D", "Vector", "",0,0,0
+			P: "Lcl Translation", "Lcl Translation", "", "A",-2.7595579624176,0.172194838523865,-0.45713409781456
+		}
+		Shading: Y
+		Culling: "CullingOff"
+	}
+	Model: 2501421084416, "Model::right_ring3", "Null" {
+		Version: 232
+		Properties70:  {
+			P: "RotationOrder", "enum", "", "",4
+			P: "RotationActive", "bool", "", "",1
+			P: "InheritType", "enum", "", "",1
+			P: "ScalingMax", "Vector3D", "Vector", "",0,0,0
+			P: "Lcl Translation", "Lcl Translation", "", "A",-2.24186182022095,-0.139348208904266,-0.696343928575516
+		}
+		Shading: Y
+		Culling: "CullingOff"
+	}
+	Model: 2501421086416, "Model::right_thumb1", "Null" {
+		Version: 232
+		Properties70:  {
+			P: "RotationOrder", "enum", "", "",4
+			P: "RotationActive", "bool", "", "",1
+			P: "InheritType", "enum", "", "",1
+			P: "ScalingMax", "Vector3D", "Vector", "",0,0,0
+			P: "Lcl Translation", "Lcl Translation", "", "A",-3.78171801567078,-2.01447904109955,3.01259197294712
+		}
+		Shading: Y
+		Culling: "CullingOff"
+	}
+	Model: 2501421072416, "Model::right_thumb2", "Null" {
+		Version: 232
+		Properties70:  {
+			P: "RotationOrder", "enum", "", "",4
+			P: "RotationActive", "bool", "", "",1
+			P: "InheritType", "enum", "", "",1
+			P: "ScalingMax", "Vector3D", "Vector", "",0,0,0
+			P: "Lcl Translation", "Lcl Translation", "", "A",-1.74386501312256,0.0834107398986816,2.44845636188984
+		}
+		Shading: Y
+		Culling: "CullingOff"
+	}
+	Model: 2501421088416, "Model::right_thumb3", "Null" {
+		Version: 232
+		Properties70:  {
+			P: "RotationOrder", "enum", "", "",4
+			P: "RotationActive", "bool", "", "",1
+			P: "InheritType", "enum", "", "",1
+			P: "ScalingMax", "Vector3D", "Vector", "",0,0,0
+			P: "Lcl Translation", "Lcl Translation", "", "A",-2.13431715965271,-0.498571991920471,1.44342677667737
+		}
+		Shading: Y
+		Culling: "CullingOff"
+	}
+}
+
+; Object connections
+;------------------------------------------------------------------
+
+Connections:  {
+	
+	;Model::FlowHMR_smplh52_neutral, Model::RootNode
+	C: "OO",2500589221296,0
+	
+	;Model::pelvis, Model::FlowHMR_smplh52_neutral
+	C: "OO",2500589223296,2500589221296
+	
+	;Model::left_hip, Model::pelvis
+	C: "OO",2500589225296,2500589223296
+	
+	;Model::right_hip, Model::pelvis
+	C: "OO",2500589235296,2500589223296
+	
+	;Model::spine1, Model::pelvis
+	C: "OO",2501420976080,2500589223296
+	
+	;Model::left_knee, Model::left_hip
+	C: "OO",2500589217296,2500589225296
+	
+	;Model::left_ankle, Model::left_knee
+	C: "OO",2500589233296,2500589217296
+	
+	;Model::left_foot, Model::left_ankle
+	C: "OO",2500589219296,2500589233296
+	
+	;Model::right_knee, Model::right_hip
+	C: "OO",2500589227296,2500589235296
+	
+	;Model::right_ankle, Model::right_knee
+	C: "OO",2500589237296,2500589227296
+	
+	;Model::right_foot, Model::right_ankle
+	C: "OO",2493764477152,2500589237296
+	
+	;Model::spine2, Model::spine1
+	C: "OO",2501420978080,2501420976080
+	
+	;Model::spine3, Model::spine2
+	C: "OO",2501420980080,2501420978080
+	
+	;Model::neck, Model::spine3
+	C: "OO",2501420974080,2501420980080
+	
+	;Model::left_collar, Model::spine3
+	C: "OO",2501420984080,2501420980080
+	
+	;Model::right_collar, Model::spine3
+	C: "OO",2501421018080,2501420980080
+	
+	;Model::head, Model::neck
+	C: "OO",2501420982080,2501420974080
+	
+	;Model::left_shoulder, Model::left_collar
+	C: "OO",2501420970080,2501420984080
+	
+	;Model::left_elbow, Model::left_shoulder
+	C: "OO",2501420986080,2501420970080
+	
+	;Model::left_wrist, Model::left_elbow
+	C: "OO",2501420972080,2501420986080
+	
+	;Model::left_index1, Model::left_wrist
+	C: "OO",2501420994080,2501420972080
+	
+	;Model::left_middle1, Model::left_wrist
+	C: "OO",2501420988080,2501420972080
+	
+	;Model::left_pinky1, Model::left_wrist
+	C: "OO",2501421004080,2501420972080
+	
+	;Model::left_ring1, Model::left_wrist
+	C: "OO",2501420992080,2501420972080
+	
+	;Model::left_thumb1, Model::left_wrist
+	C: "OO",2501421012080,2501420972080
+	
+	;Model::left_index2, Model::left_index1
+	C: "OO",2501421002080,2501420994080
+	
+	;Model::left_index3, Model::left_index2
+	C: "OO",2501420996080,2501421002080
+	
+	;Model::left_middle2, Model::left_middle1
+	C: "OO",2501420998080,2501420988080
+	
+	;Model::left_middle3, Model::left_middle2
+	C: "OO",2501421000080,2501420998080
+	
+	;Model::left_pinky2, Model::left_pinky1
+	C: "OO",2501420990080,2501421004080
+	
+	;Model::left_pinky3, Model::left_pinky2
+	C: "OO",2501421006080,2501420990080
+	
+	;Model::left_ring2, Model::left_ring1
+	C: "OO",2501421008080,2501420992080
+	
+	;Model::left_ring3, Model::left_ring2
+	C: "OO",2501421022080,2501421008080
+	
+	;Model::left_thumb2, Model::left_thumb1
+	C: "OO",2501421014080,2501421012080
+	
+	;Model::left_thumb3, Model::left_thumb2
+	C: "OO",2501421024080,2501421014080
+	
+	;Model::right_shoulder, Model::right_collar
+	C: "OO",2501421016080,2501421018080
+	
+	;Model::right_elbow, Model::right_shoulder
+	C: "OO",2501421020080,2501421016080
+	
+	;Model::right_wrist, Model::right_elbow
+	C: "OO",2501421010080,2501421020080
+	
+	;Model::right_index1, Model::right_wrist
+	C: "OO",2501421026080,2501421010080
+	
+	;Model::right_middle1, Model::right_wrist
+	C: "OO",2501421030080,2501421010080
+	
+	;Model::right_pinky1, Model::right_wrist
+	C: "OO",2501421078416,2501421010080
+	
+	;Model::right_ring1, Model::right_wrist
+	C: "OO",2501421074416,2501421010080
+	
+	;Model::right_thumb1, Model::right_wrist
+	C: "OO",2501421086416,2501421010080
+	
+	;Model::right_index2, Model::right_index1
+	C: "OO",2501421032080,2501421026080
+	
+	;Model::right_index3, Model::right_index2
+	C: "OO",2501421028080,2501421032080
+	
+	;Model::right_middle2, Model::right_middle1
+	C: "OO",2501421082416,2501421030080
+	
+	;Model::right_middle3, Model::right_middle2
+	C: "OO",2501421076416,2501421082416
+	
+	;Model::right_pinky2, Model::right_pinky1
+	C: "OO",2501421080416,2501421078416
+	
+	;Model::right_pinky3, Model::right_pinky2
+	C: "OO",2501421070416,2501421080416
+	
+	;Model::right_ring2, Model::right_ring1
+	C: "OO",2501421068416,2501421074416
+	
+	;Model::right_ring3, Model::right_ring2
+	C: "OO",2501421084416,2501421068416
+	
+	;Model::right_thumb2, Model::right_thumb1
+	C: "OO",2501421072416,2501421086416
+	
+	;Model::right_thumb3, Model::right_thumb2
+	C: "OO",2501421088416,2501421072416
+}
+;Takes section
+;----------------------------------------------------
+
+Takes:  {
+	Current: ""
+}
