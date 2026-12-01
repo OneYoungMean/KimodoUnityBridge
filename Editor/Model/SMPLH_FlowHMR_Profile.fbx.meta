@@ -1,7 +1,7 @@
 fileFormatVersion: 2
-guid: ef8ba34333e4d7c49a79dbcfe606d55c
+guid: ed25f1b5ee80dc842869f67c111cc283
 ModelImporter:
-  serializedVersion: 22200
+  serializedVersion: 24501
   internalIDToNameTable: []
   externalObjects: {}
   materials:
@@ -9,6 +9,7 @@ ModelImporter:
     materialName: 0
     materialSearch: 1
     materialLocation: 1
+    searchTexturesGlobally: 0
   animations:
     legacyGenerateAnimations: 4
     bakeSimulation: 0
@@ -16,8 +17,6 @@ ModelImporter:
     optimizeGameObjects: 0
     removeConstantScaleCurves: 0
     motionNodeName: 
-    rigImportErrors: 
-    rigImportWarnings: 
     animationImportErrors: 
     animationImportWarnings: 
     animationRetargetingWarnings: 
@@ -58,6 +57,11 @@ ModelImporter:
     maxBonesPerVertex: 4
     minBoneWeight: 0.001
     optimizeBones: 1
+    generateMeshLods: 0
+    meshLodGenerationFlags: 0
+    maximumMeshLod: -1
+    importUVs: -1
+    importVertexColors: 1
     meshOptimizationFlags: -1
     indexFormat: 0
     secondaryUVAngleDistortion: 8
@@ -77,6 +81,7 @@ ModelImporter:
     legacyComputeAllNormalsFromSmoothingGroupsWhenMeshHasBlendShapes: 0
     blendShapeNormalImportMode: 1
     normalSmoothingSource: 0
+    calculateBlendshapeNormalsDeltaFromImportedNormals: 0
   referencedClips: []
   importAnimation: 0
   humanDescription:
@@ -483,7 +488,7 @@ ModelImporter:
         length: 0
         modified: 0
     skeleton:
-    - name: FlowHMR_smplh52_neutral
+    - name: FlowHMR_smplh52_neutral_visual
       parentName: 
       position: {x: 0, y: 0, z: 0}
       rotation: {x: 0, y: 0, z: 0, w: 1}
@@ -493,261 +498,776 @@ ModelImporter:
       position: {x: 0, y: 0, z: 0}
       rotation: {x: 0, y: 0, z: 0, w: 1}
       scale: {x: 1, y: 1, z: 1}
+    - name: JointViz
+      parentName: 
+      position: {x: 0, y: 0, z: 0}
+      rotation: {x: 0, y: 0, z: 0, w: 1}
+      scale: {x: 0.03, y: 0.03, z: 0.03}
     - name: left_hip
       parentName: 
       position: {x: -0.06951974, y: -0.091406226, z: -0.0068153385}
       rotation: {x: 0, y: 0, z: 0, w: 1}
       scale: {x: 1, y: 1, z: 1}
+    - name: JointViz
+      parentName: 
+      position: {x: 0, y: 0, z: 0}
+      rotation: {x: 0, y: 0, z: 0, w: 1}
+      scale: {x: 0.03, y: 0.03, z: 0.03}
     - name: left_knee
       parentName: 
       position: {x: -0.034276545, y: -0.37519857, z: -0.0044958014}
       rotation: {x: 0, y: 0, z: 0, w: 1}
       scale: {x: 1, y: 1, z: 1}
+    - name: JointViz
+      parentName: 
+      position: {x: 0, y: 0, z: 0}
+      rotation: {x: 0, y: 0, z: 0, w: 1}
+      scale: {x: 0.03, y: 0.03, z: 0.03}
     - name: left_ankle
       parentName: 
       position: {x: 0.0135957, y: -0.39796048, z: -0.043693334}
       rotation: {x: 0, y: 0, z: 0, w: 1}
       scale: {x: 1, y: 1, z: 1}
+    - name: JointViz
+      parentName: 
+      position: {x: 0, y: 0, z: 0}
+      rotation: {x: 0, y: 0, z: 0, w: 1}
+      scale: {x: 0.03, y: 0.03, z: 0.03}
     - name: left_foot
       parentName: 
       position: {x: -0.026358142, y: -0.055790782, z: 0.1192884}
       rotation: {x: 0, y: 0, z: 0, w: 1}
       scale: {x: 1, y: 1, z: 1}
+    - name: JointViz
+      parentName: 
+      position: {x: 0, y: 0, z: 0}
+      rotation: {x: 0, y: 0, z: 0, w: 1}
+      scale: {x: 0.03, y: 0.03, z: 0.03}
+    - name: BoneSegment
+      parentName: 
+      position: {x: -0.013179071, y: -0.027895361, z: 0.059644204}
+      rotation: {x: 0.8214387, y: -0, z: 0.18150634, w: 0.54064214}
+      scale: {x: 0.015, y: 0.06715111, z: 0.015}
+    - name: BoneSegment
+      parentName: 
+      position: {x: 0.00679785, y: -0.19898024, z: -0.021846663}
+      rotation: {x: -0.9532792, y: -0, z: -0.2966242, w: 0.057209812}
+      scale: {x: 0.015, y: 0.20029134, z: 0.015}
+    - name: BoneSegment
+      parentName: 
+      position: {x: -0.017138273, y: -0.1875993, z: -0.0022479007}
+      rotation: {x: -0.12991154, y: -0, z: 0.9904616, w: 0.045922965}
+      scale: {x: 0.015, y: 0.1883939, z: 0.015}
+    - name: BoneSegment
+      parentName: 
+      position: {x: -0.03475987, y: -0.045703113, z: -0.0034076693}
+      rotation: {x: -0.092419825, y: -0, z: 0.9427268, w: 0.3205072}
+      scale: {x: 0.015, y: 0.05752074, z: 0.015}
     - name: right_hip
       parentName: 
       position: {x: 0.067670465, y: -0.09052169, z: -0.0043198243}
       rotation: {x: 0, y: 0, z: 0, w: 1}
       scale: {x: 1, y: 1, z: 1}
+    - name: JointViz
+      parentName: 
+      position: {x: 0, y: 0, z: 0}
+      rotation: {x: 0, y: 0, z: 0, w: 1}
+      scale: {x: 0.03, y: 0.03, z: 0.03}
     - name: right_knee
       parentName: 
       position: {x: 0.03829006, y: -0.382569, z: -0.008850026}
       rotation: {x: 0, y: 0, z: 0, w: 1}
       scale: {x: 1, y: 1, z: 1}
+    - name: JointViz
+      parentName: 
+      position: {x: 0, y: 0, z: 0}
+      rotation: {x: 0, y: 0, z: 0, w: 1}
+      scale: {x: 0.03, y: 0.03, z: 0.03}
     - name: right_ankle
       parentName: 
       position: {x: -0.015773773, y: -0.3984146, z: -0.0423118}
       rotation: {x: 0, y: 0, z: 0, w: 1}
       scale: {x: 1, y: 1, z: 1}
+    - name: JointViz
+      parentName: 
+      position: {x: 0, y: 0, z: 0}
+      rotation: {x: 0, y: 0, z: 0, w: 1}
+      scale: {x: 0.03, y: 0.03, z: 0.03}
     - name: right_foot
       parentName: 
       position: {x: 0.02537176, y: -0.048143983, z: 0.12334795}
       rotation: {x: 0, y: 0, z: 0, w: 1}
       scale: {x: 1, y: 1, z: 1}
+    - name: JointViz
+      parentName: 
+      position: {x: 0, y: 0, z: 0}
+      rotation: {x: 0, y: 0, z: 0, w: 1}
+      scale: {x: 0.03, y: 0.03, z: 0.03}
+    - name: BoneSegment
+      parentName: 
+      position: {x: 0.01268588, y: -0.024071962, z: 0.061673976}
+      rotation: {x: 0.80684954, y: -0, z: -0.16596298, w: 0.56696576}
+      scale: {x: 0.015, y: 0.06740973, z: 0.015}
+    - name: BoneSegment
+      parentName: 
+      position: {x: -0.007886887, y: -0.19920728, z: -0.021155898}
+      rotation: {x: -0.9355142, y: -0, z: 0.34875828, w: 0.05639889}
+      scale: {x: 0.015, y: 0.20048271, z: 0.015}
+    - name: BoneSegment
+      parentName: 
+      position: {x: 0.019145027, y: -0.19128448, z: -0.0044250134}
+      rotation: {x: -0.2248994, y: -0, z: -0.97303796, w: 0.051160663}
+      scale: {x: 0.015, y: 0.19229111, z: 0.015}
+    - name: BoneSegment
+      parentName: 
+      position: {x: 0.033835232, y: -0.045260847, z: -0.0021599121}
+      rotation: {x: -0.060443226, y: -0, z: -0.94684887, w: 0.31594908}
+      scale: {x: 0.015, y: 0.056551147, z: 0.015}
     - name: spine1
       parentName: 
       position: {x: 0.0025328621, y: 0.10896323, z: -0.026696315}
       rotation: {x: 0, y: 0, z: 0, w: 1}
       scale: {x: 1, y: 1, z: 1}
+    - name: JointViz
+      parentName: 
+      position: {x: 0, y: 0, z: 0}
+      rotation: {x: 0, y: 0, z: 0, w: 1}
+      scale: {x: 0.03, y: 0.03, z: 0.03}
     - name: spine2
       parentName: 
       position: {x: -0.005487037, y: 0.13518043, z: 0.0010924721}
       rotation: {x: 0, y: 0, z: 0, w: 1}
       scale: {x: 1, y: 1, z: 1}
+    - name: JointViz
+      parentName: 
+      position: {x: 0, y: 0, z: 0}
+      rotation: {x: 0, y: 0, z: 0, w: 1}
+      scale: {x: 0.03, y: 0.03, z: 0.03}
     - name: spine3
       parentName: 
       position: {x: -0.0014570057, y: 0.052922234, z: 0.025424566}
       rotation: {x: 0, y: 0, z: 0, w: 1}
       scale: {x: 1, y: 1, z: 1}
+    - name: JointViz
+      parentName: 
+      position: {x: 0, y: 0, z: 0}
+      rotation: {x: 0, y: 0, z: 0, w: 1}
+      scale: {x: 0.03, y: 0.03, z: 0.03}
     - name: neck
       parentName: 
       position: {x: 0.0027783997, y: 0.21387036, z: -0.042857032}
       rotation: {x: 0, y: 0, z: 0, w: 1}
       scale: {x: 1, y: 1, z: 1}
+    - name: JointViz
+      parentName: 
+      position: {x: 0, y: 0, z: 0}
+      rotation: {x: 0, y: 0, z: 0, w: 1}
+      scale: {x: 0.03, y: 0.03, z: 0.03}
     - name: head
       parentName: 
       position: {x: -0.005151842, y: 0.0649696, z: 0.05134897}
       rotation: {x: 0, y: 0, z: 0, w: 1}
       scale: {x: 1, y: 1, z: 1}
+    - name: JointViz
+      parentName: 
+      position: {x: 0, y: 0, z: 0}
+      rotation: {x: 0, y: 0, z: 0, w: 1}
+      scale: {x: 0.03, y: 0.03, z: 0.03}
+    - name: BoneSegment
+      parentName: 
+      position: {x: -0.002575921, y: 0.03248477, z: 0.025674481}
+      rotation: {x: 0.32772303, y: -0, z: 0.032880448, w: 0.9442016}
+      scale: {x: 0.015, y: 0.04148586, z: 0.015}
+    - name: BoneSegment
+      parentName: 
+      position: {x: 0.0013891999, y: 0.10693517, z: -0.021428518}
+      rotation: {x: -0.09871716, y: -0, z: -0.006399783, w: 0.99509495}
+      scale: {x: 0.015, y: 0.10906991, z: 0.015}
     - name: left_collar
       parentName: 
       position: {x: -0.078844726, y: 0.1217493, z: -0.034089603}
       rotation: {x: 0, y: 0, z: 0, w: 1}
       scale: {x: 1, y: 1, z: 1}
+    - name: JointViz
+      parentName: 
+      position: {x: 0, y: 0, z: 0}
+      rotation: {x: 0, y: 0, z: 0, w: 1}
+      scale: {x: 0.03, y: 0.03, z: 0.03}
     - name: left_shoulder
       parentName: 
       position: {x: -0.09097693, y: 0.030468911, z: -0.008868154}
       rotation: {x: 0, y: 0, z: 0, w: 1}
       scale: {x: 1, y: 1, z: 1}
+    - name: JointViz
+      parentName: 
+      position: {x: 0, y: 0, z: 0}
+      rotation: {x: 0, y: 0, z: 0, w: 1}
+      scale: {x: 0.03, y: 0.03, z: 0.03}
     - name: left_elbow
       parentName: 
       position: {x: -0.2596122, y: -0.012772083, z: -0.027456436}
       rotation: {x: 0, y: 0, z: 0, w: 1}
       scale: {x: 1, y: 1, z: 1}
+    - name: JointViz
+      parentName: 
+      position: {x: 0, y: 0, z: 0}
+      rotation: {x: 0, y: 0, z: 0, w: 1}
+      scale: {x: 0.03, y: 0.03, z: 0.03}
     - name: left_wrist
       parentName: 
       position: {x: -0.2492336, y: 0.008986041, z: -0.0011709146}
       rotation: {x: 0, y: 0, z: 0, w: 1}
       scale: {x: 1, y: 1, z: 1}
+    - name: JointViz
+      parentName: 
+      position: {x: 0, y: 0, z: 0}
+      rotation: {x: 0, y: 0, z: 0, w: 1}
+      scale: {x: 0.03, y: 0.03, z: 0.03}
     - name: left_index1
       parentName: 
       position: {x: -0.10248387, y: -0.0089812875, z: 0.021491418}
       rotation: {x: 0, y: 0, z: 0, w: 1}
       scale: {x: 1, y: 1, z: 1}
+    - name: JointViz
+      parentName: 
+      position: {x: 0, y: 0, z: 0}
+      rotation: {x: 0, y: 0, z: 0, w: 1}
+      scale: {x: 0.03, y: 0.03, z: 0.03}
     - name: left_index2
       parentName: 
       position: {x: -0.03180003, y: 0.002931878, z: 0.0032660738}
       rotation: {x: 0, y: 0, z: 0, w: 1}
       scale: {x: 1, y: 1, z: 1}
+    - name: JointViz
+      parentName: 
+      position: {x: 0, y: 0, z: 0}
+      rotation: {x: 0, y: 0, z: 0, w: 1}
+      scale: {x: 0.03, y: 0.03, z: 0.03}
     - name: left_index3
       parentName: 
       position: {x: -0.022395968, y: -0.0017278492, z: 0.00064819865}
       rotation: {x: 0, y: 0, z: 0, w: 1}
       scale: {x: 1, y: 1, z: 1}
+    - name: JointViz
+      parentName: 
+      position: {x: 0, y: 0, z: 0}
+      rotation: {x: 0, y: 0, z: 0, w: 1}
+      scale: {x: 0.03, y: 0.03, z: 0.03}
+    - name: BoneSegment
+      parentName: 
+      position: {x: -0.011197984, y: -0.0008639246, z: 0.0003240984}
+      rotation: {x: 0.021228682, y: -0, z: 0.73348033, w: 0.6793791}
+      scale: {x: 0.015, y: 0.011235935, z: 0.015}
+    - name: BoneSegment
+      parentName: 
+      position: {x: -0.015900075, y: 0.0014659166, z: 0.0016330387}
+      rotation: {x: 0.068866454, y: -0, z: 0.6705162, w: 0.7386918}
+      scale: {x: 0.015, y: 0.016050741, z: 0.015}
+    - name: BoneSegment
+      parentName: 
+      position: {x: -0.051241934, y: -0.0044906437, z: 0.010745712}
+      rotation: {x: 0.15120128, y: -0, z: 0.7210178, w: 0.6762186}
+      scale: {x: 0.015, y: 0.05254876, z: 0.015}
     - name: left_middle1
       parentName: 
       position: {x: -0.109779775, y: -0.0061150044, z: -0.001321882}
       rotation: {x: 0, y: 0, z: 0, w: 1}
       scale: {x: 1, y: 1, z: 1}
+    - name: JointViz
+      parentName: 
+      position: {x: 0, y: 0, z: 0}
+      rotation: {x: 0, y: 0, z: 0, w: 1}
+      scale: {x: 0.03, y: 0.03, z: 0.03}
     - name: left_middle2
       parentName: 
       position: {x: -0.030514956, y: 0.0012199581, z: -0.00406909}
       rotation: {x: 0, y: 0, z: 0, w: 1}
       scale: {x: 1, y: 1, z: 1}
+    - name: JointViz
+      parentName: 
+      position: {x: 0, y: 0, z: 0}
+      rotation: {x: 0, y: 0, z: 0, w: 1}
+      scale: {x: 0.03, y: 0.03, z: 0.03}
     - name: left_middle3
       parentName: 
       position: {x: -0.023549438, y: -0.0014846325, z: -0.0034885108}
       rotation: {x: 0, y: 0, z: 0, w: 1}
       scale: {x: 1, y: 1, z: 1}
+    - name: JointViz
+      parentName: 
+      position: {x: 0, y: 0, z: 0}
+      rotation: {x: 0, y: 0, z: 0, w: 1}
+      scale: {x: 0.03, y: 0.03, z: 0.03}
+    - name: BoneSegment
+      parentName: 
+      position: {x: -0.011774659, y: -0.00074233115, z: -0.0017442517}
+      rotation: {x: -0.10679298, y: -0, z: 0.7209134, w: 0.6847475}
+      scale: {x: 0.015, y: 0.011926335, z: 0.015}
+    - name: BoneSegment
+      parentName: 
+      position: {x: -0.015257478, y: 0.00060997903, z: -0.0020345412}
+      rotation: {x: -0.091594465, y: -0, z: 0.686886, w: 0.7209703}
+      scale: {x: 0.015, y: 0.015404612, z: 0.015}
+    - name: BoneSegment
+      parentName: 
+      position: {x: -0.054889858, y: -0.0030574799, z: -0.0006609373}
+      rotation: {x: -0.008747346, y: -0, z: 0.72644997, w: 0.68716365}
+      scale: {x: 0.015, y: 0.05497892, z: 0.015}
     - name: left_pinky1
       parentName: 
       position: {x: -0.08460665, y: -0.013848498, z: -0.04061989}
       rotation: {x: 0, y: 0, z: 0, w: 1}
       scale: {x: 1, y: 1, z: 1}
+    - name: JointViz
+      parentName: 
+      position: {x: 0, y: 0, z: 0}
+      rotation: {x: 0, y: 0, z: 0, w: 1}
+      scale: {x: 0.03, y: 0.03, z: 0.03}
     - name: left_pinky2
       parentName: 
       position: {x: -0.015802324, y: -0.00039868057, z: -0.010826431}
       rotation: {x: 0, y: 0, z: 0, w: 1}
       scale: {x: 1, y: 1, z: 1}
+    - name: JointViz
+      parentName: 
+      position: {x: 0, y: 0, z: 0}
+      rotation: {x: 0, y: 0, z: 0, w: 1}
+      scale: {x: 0.03, y: 0.03, z: 0.03}
     - name: left_pinky3
       parentName: 
       position: {x: -0.015879989, y: -0.001250878, z: -0.010131516}
       rotation: {x: 0, y: 0, z: 0, w: 1}
       scale: {x: 1, y: 1, z: 1}
+    - name: JointViz
+      parentName: 
+      position: {x: 0, y: 0, z: 0}
+      rotation: {x: 0, y: 0, z: 0, w: 1}
+      scale: {x: 0.03, y: 0.03, z: 0.03}
+    - name: BoneSegment
+      parentName: 
+      position: {x: -0.007939935, y: -0.00062543154, z: -0.005065765}
+      rotation: {x: -0.3927227, y: -0, z: 0.6155482, w: 0.6832784}
+      scale: {x: 0.015, y: 0.009439098, z: 0.015}
+    - name: BoneSegment
+      parentName: 
+      position: {x: -0.007901132, y: -0.00019936264, z: -0.005413223}
+      rotation: {x: -0.40378907, y: -0, z: 0.5893712, w: 0.69971144}
+      scale: {x: 0.015, y: 0.009579691, z: 0.015}
+    - name: BoneSegment
+      parentName: 
+      position: {x: -0.042303383, y: -0.0069242716, z: -0.020309951}
+      rotation: {x: -0.32761714, y: -0, z: 0.6823892, w: 0.65346164}
+      scale: {x: 0.015, y: 0.047434278, z: 0.015}
     - name: left_ring1
       parentName: 
       position: {x: -0.09781176, y: -0.008749217, z: -0.024309639}
       rotation: {x: 0, y: 0, z: 0, w: 1}
       scale: {x: 1, y: 1, z: 1}
+    - name: JointViz
+      parentName: 
+      position: {x: 0, y: 0, z: 0}
+      rotation: {x: 0, y: 0, z: 0, w: 1}
+      scale: {x: 0.03, y: 0.03, z: 0.03}
     - name: left_ring2
       parentName: 
       position: {x: -0.027834356, y: 0.0016440153, z: -0.004372984}
       rotation: {x: 0, y: 0, z: 0, w: 1}
       scale: {x: 1, y: 1, z: 1}
+    - name: JointViz
+      parentName: 
+      position: {x: 0, y: 0, z: 0}
+      rotation: {x: 0, y: 0, z: 0, w: 1}
+      scale: {x: 0.03, y: 0.03, z: 0.03}
     - name: left_ring3
       parentName: 
       position: {x: -0.022662103, y: -0.0013878942, z: -0.006476648}
       rotation: {x: 0, y: 0, z: 0, w: 1}
       scale: {x: 1, y: 1, z: 1}
+    - name: JointViz
+      parentName: 
+      position: {x: 0, y: 0, z: 0}
+      rotation: {x: 0, y: 0, z: 0, w: 1}
+      scale: {x: 0.03, y: 0.03, z: 0.03}
+    - name: BoneSegment
+      parentName: 
+      position: {x: -0.011331022, y: -0.0006939471, z: -0.0032383278}
+      rotation: {x: -0.1999362, y: -0, z: 0.6995837, w: 0.6860089}
+      scale: {x: 0.015, y: 0.0118051, z: 0.015}
+    - name: BoneSegment
+      parentName: 
+      position: {x: -0.013917208, y: 0.00082200766, z: -0.0021864995}
+      rotation: {x: -0.106501095, y: -0, z: 0.6778886, w: 0.7274096}
+      scale: {x: 0.015, y: 0.014111878, z: 0.015}
+    - name: BoneSegment
+      parentName: 
+      position: {x: -0.04890591, y: -0.0043746233, z: -0.012154814}
+      rotation: {x: -0.17777444, y: -0, z: 0.7152888, w: 0.67583895}
+      scale: {x: 0.015, y: 0.05058319, z: 0.015}
     - name: left_thumb1
       parentName: 
       position: {x: -0.041933358, y: -0.019946262, z: 0.026537202}
       rotation: {x: 0, y: 0, z: 0, w: 1}
       scale: {x: 1, y: 1, z: 1}
+    - name: JointViz
+      parentName: 
+      position: {x: 0, y: 0, z: 0}
+      rotation: {x: 0, y: 0, z: 0, w: 1}
+      scale: {x: 0.03, y: 0.03, z: 0.03}
     - name: left_thumb2
       parentName: 
       position: {x: -0.01770097, y: 0.001767531, z: 0.02419969}
       rotation: {x: 0, y: 0, z: 0, w: 1}
       scale: {x: 1, y: 1, z: 1}
+    - name: JointViz
+      parentName: 
+      position: {x: 0, y: 0, z: 0}
+      rotation: {x: 0, y: 0, z: 0, w: 1}
+      scale: {x: 0.03, y: 0.03, z: 0.03}
     - name: left_thumb3
       parentName: 
       position: {x: -0.021231592, y: -0.003607303, z: 0.014868522}
       rotation: {x: 0, y: 0, z: 0, w: 1}
       scale: {x: 1, y: 1, z: 1}
+    - name: JointViz
+      parentName: 
+      position: {x: 0, y: 0, z: 0}
+      rotation: {x: 0, y: 0, z: 0, w: 1}
+      scale: {x: 0.03, y: 0.03, z: 0.03}
+    - name: BoneSegment
+      parentName: 
+      position: {x: -0.010615766, y: -0.0018036664, z: 0.00743426}
+      rotation: {x: 0.43267044, y: -0, z: 0.61783266, w: 0.6565662}
+      scale: {x: 0.015, y: 0.013084948, z: 0.015}
+    - name: BoneSegment
+      parentName: 
+      position: {x: -0.008850455, y: 0.00088377297, z: 0.0120998435}
+      rotation: {x: 0.5536768, y: -0, z: 0.40499064, w: 0.7276158}
+      scale: {x: 0.015, y: 0.015017288, z: 0.015}
+    - name: BoneSegment
+      parentName: 
+      position: {x: -0.020966709, y: -0.009973109, z: 0.013268605}
+      rotation: {x: 0.4430647, y: -0, z: 0.7001178, w: 0.55993634}
+      scale: {x: 0.015, y: 0.026741713, z: 0.015}
+    - name: BoneSegment
+      parentName: 
+      position: {x: -0.12461683, y: 0.004493043, z: -0.0005854592}
+      rotation: {x: -0.0032615867, y: -0, z: 0.6942435, w: 0.7197329}
+      scale: {x: 0.015, y: 0.12469919, z: 0.015}
+    - name: BoneSegment
+      parentName: 
+      position: {x: -0.12980613, y: -0.0063860267, z: -0.01372822}
+      rotation: {x: -0.07616381, y: -0, z: 0.720161, w: 0.6896138}
+      scale: {x: 0.015, y: 0.13068613, z: 0.015}
+    - name: BoneSegment
+      parentName: 
+      position: {x: -0.04548846, y: 0.0152344555, z: -0.004434079}
+      rotation: {x: -0.056727104, y: -0, z: 0.5819538, w: 0.811241}
+      scale: {x: 0.015, y: 0.048176244, z: 0.015}
+    - name: BoneSegment
+      parentName: 
+      position: {x: -0.039422367, y: 0.06087464, z: -0.017044801}
+      rotation: {x: -0.12001251, y: -0, z: 0.27757302, w: 0.953179}
+      scale: {x: 0.015, y: 0.07450081, z: 0.015}
     - name: right_collar
       parentName: 
       position: {x: 0.08175919, y: 0.11883284, z: -0.03861528}
       rotation: {x: 0, y: 0, z: 0, w: 1}
       scale: {x: 1, y: 1, z: 1}
+    - name: JointViz
+      parentName: 
+      position: {x: 0, y: 0, z: 0}
+      rotation: {x: 0, y: 0, z: 0, w: 1}
+      scale: {x: 0.03, y: 0.03, z: 0.03}
     - name: right_shoulder
       parentName: 
       position: {x: 0.09601238, y: 0.03255117, z: -0.009143072}
       rotation: {x: 0, y: 0, z: 0, w: 1}
       scale: {x: 1, y: 1, z: 1}
+    - name: JointViz
+      parentName: 
+      position: {x: 0, y: 0, z: 0}
+      rotation: {x: 0, y: 0, z: 0, w: 1}
+      scale: {x: 0.03, y: 0.03, z: 0.03}
     - name: right_elbow
       parentName: 
       position: {x: 0.25374195, y: -0.013329238, z: -0.02140098}
       rotation: {x: 0, y: 0, z: 0, w: 1}
       scale: {x: 1, y: 1, z: 1}
+    - name: JointViz
+      parentName: 
+      position: {x: 0, y: 0, z: 0}
+      rotation: {x: 0, y: 0, z: 0, w: 1}
+      scale: {x: 0.03, y: 0.03, z: 0.03}
     - name: right_wrist
       parentName: 
       position: {x: 0.2552981, y: 0.0077722967, z: -0.0055591986}
       rotation: {x: 0, y: 0, z: 0, w: 1}
       scale: {x: 1, y: 1, z: 1}
+    - name: JointViz
+      parentName: 
+      position: {x: 0, y: 0, z: 0}
+      rotation: {x: 0, y: 0, z: 0, w: 1}
+      scale: {x: 0.03, y: 0.03, z: 0.03}
     - name: right_index1
       parentName: 
       position: {x: 0.0992986, y: -0.008648694, z: 0.024635144}
       rotation: {x: 0, y: 0, z: 0, w: 1}
       scale: {x: 1, y: 1, z: 1}
+    - name: JointViz
+      parentName: 
+      position: {x: 0, y: 0, z: 0}
+      rotation: {x: 0, y: 0, z: 0, w: 1}
+      scale: {x: 0.03, y: 0.03, z: 0.03}
     - name: right_index2
       parentName: 
       position: {x: 0.032180905, y: 0.0028994232, z: 0.0023676846}
       rotation: {x: 0, y: 0, z: 0, w: 1}
       scale: {x: 1, y: 1, z: 1}
+    - name: JointViz
+      parentName: 
+      position: {x: 0, y: 0, z: 0}
+      rotation: {x: 0, y: 0, z: 0, w: 1}
+      scale: {x: 0.03, y: 0.03, z: 0.03}
     - name: right_index3
       parentName: 
       position: {x: 0.022295475, y: -0.0017785877, z: -0.0003834907}
       rotation: {x: 0, y: 0, z: 0, w: 1}
       scale: {x: 1, y: 1, z: 1}
+    - name: JointViz
+      parentName: 
+      position: {x: 0, y: 0, z: 0}
+      rotation: {x: 0, y: 0, z: 0, w: 1}
+      scale: {x: 0.03, y: 0.03, z: 0.03}
+    - name: BoneSegment
+      parentName: 
+      position: {x: 0.011147797, y: -0.0008893013, z: -0.00019174628}
+      rotation: {x: -0.012635087, y: -0, z: -0.73457104, w: 0.67841417}
+      scale: {x: 0.015, y: 0.011184796, z: 0.015}
+    - name: BoneSegment
+      parentName: 
+      position: {x: 0.016090572, y: 0.0014497191, z: 0.0011838414}
+      rotation: {x: 0.04950859, y: -0, z: -0.6729053, w: 0.73807}
+      scale: {x: 0.015, y: 0.016198946, z: 0.015}
+    - name: BoneSegment
+      parentName: 
+      position: {x: 0.049649417, y: -0.0043243617, z: 0.012317567}
+      rotation: {x: 0.17729177, y: -0, z: -0.7146223, w: 0.67667025}
+      scale: {x: 0.015, y: 0.05133688, z: 0.015}
     - name: right_middle1
       parentName: 
       position: {x: 0.10715687, y: -0.005477369, z: 0.0007824674}
       rotation: {x: 0, y: 0, z: 0, w: 1}
       scale: {x: 1, y: 1, z: 1}
+    - name: JointViz
+      parentName: 
+      position: {x: 0, y: 0, z: 0}
+      rotation: {x: 0, y: 0, z: 0, w: 1}
+      scale: {x: 0.03, y: 0.03, z: 0.03}
     - name: right_middle2
       parentName: 
       position: {x: 0.030347943, y: 0.0014534742, z: -0.0041604973}
       rotation: {x: 0, y: 0, z: 0, w: 1}
       scale: {x: 1, y: 1, z: 1}
+    - name: JointViz
+      parentName: 
+      position: {x: 0, y: 0, z: 0}
+      rotation: {x: 0, y: 0, z: 0, w: 1}
+      scale: {x: 0.03, y: 0.03, z: 0.03}
     - name: right_middle3
       parentName: 
       position: {x: 0.023137033, y: -0.0014261156, z: -0.003914058}
       rotation: {x: 0, y: 0, z: 0, w: 1}
       scale: {x: 1, y: 1, z: 1}
+    - name: JointViz
+      parentName: 
+      position: {x: 0, y: 0, z: 0}
+      rotation: {x: 0, y: 0, z: 0, w: 1}
+      scale: {x: 0.03, y: 0.03, z: 0.03}
+    - name: BoneSegment
+      parentName: 
+      position: {x: 0.011568606, y: -0.00071305037, z: -0.0019570217}
+      rotation: {x: -0.12146954, y: -0, z: -0.7180368, w: 0.6853236}
+      scale: {x: 0.015, y: 0.011754502, z: 0.015}
+    - name: BoneSegment
+      parentName: 
+      position: {x: 0.015174091, y: 0.00072671473, z: -0.002080243}
+      rotation: {x: -0.09373765, y: -0, z: -0.6837505, w: 0.7236702}
+      scale: {x: 0.015, y: 0.015333135, z: 0.015}
+    - name: BoneSegment
+      parentName: 
+      position: {x: 0.053578556, y: -0.0027386993, z: 0.00039124116}
+      rotation: {x: 0.005293403, y: -0, z: -0.72491086, w: 0.6888224}
+      scale: {x: 0.015, y: 0.053649813, z: 0.015}
     - name: right_pinky1
       parentName: 
       position: {x: 0.08303034, y: -0.013642281, z: -0.039364982}
       rotation: {x: 0, y: 0, z: 0, w: 1}
       scale: {x: 1, y: 1, z: 1}
+    - name: JointViz
+      parentName: 
+      position: {x: 0, y: 0, z: 0}
+      rotation: {x: 0, y: 0, z: 0, w: 1}
+      scale: {x: 0.03, y: 0.03, z: 0.03}
     - name: right_pinky2
       parentName: 
       position: {x: 0.015632212, y: -0.0003233701, z: -0.011126511}
       rotation: {x: 0, y: 0, z: 0, w: 1}
       scale: {x: 1, y: 1, z: 1}
+    - name: JointViz
+      parentName: 
+      position: {x: 0, y: 0, z: 0}
+      rotation: {x: 0, y: 0, z: 0, w: 1}
+      scale: {x: 0.03, y: 0.03, z: 0.03}
     - name: right_pinky3
       parentName: 
       position: {x: 0.015715063, y: -0.0010390729, z: -0.010113992}
       rotation: {x: 0, y: 0, z: 0, w: 1}
       scale: {x: 1, y: 1, z: 1}
+    - name: JointViz
+      parentName: 
+      position: {x: 0, y: 0, z: 0}
+      rotation: {x: 0, y: 0, z: 0, w: 1}
+      scale: {x: 0.03, y: 0.03, z: 0.03}
+    - name: BoneSegment
+      parentName: 
+      position: {x: 0.007857561, y: -0.0005195141, z: -0.0050569884}
+      rotation: {x: -0.39315748, y: -0, z: -0.61088777, w: 0.6871997}
+      scale: {x: 0.015, y: 0.009358655, z: 0.015}
+    - name: BoneSegment
+      parentName: 
+      position: {x: 0.007816136, y: -0.0001616627, z: -0.005563248}
+      rotation: {x: -0.41347784, y: -0, z: -0.5809147, w: 0.7011236}
+      scale: {x: 0.015, y: 0.009595153, z: 0.015}
+    - name: BoneSegment
+      parentName: 
+      position: {x: 0.04151529, y: -0.0068211406, z: -0.019682486}
+      rotation: {x: -0.3244026, y: -0, z: -0.6842442, w: 0.6531254}
+      scale: {x: 0.015, y: 0.046448223, z: 0.015}
     - name: right_ring1
       parentName: 
       position: {x: 0.09578943, y: -0.008265957, z: -0.022902075}
       rotation: {x: 0, y: 0, z: 0, w: 1}
       scale: {x: 1, y: 1, z: 1}
+    - name: JointViz
+      parentName: 
+      position: {x: 0, y: 0, z: 0}
+      rotation: {x: 0, y: 0, z: 0, w: 1}
+      scale: {x: 0.03, y: 0.03, z: 0.03}
     - name: right_ring2
       parentName: 
       position: {x: 0.02759558, y: 0.0017219484, z: -0.004571341}
       rotation: {x: 0, y: 0, z: 0, w: 1}
       scale: {x: 1, y: 1, z: 1}
+    - name: JointViz
+      parentName: 
+      position: {x: 0, y: 0, z: 0}
+      rotation: {x: 0, y: 0, z: 0, w: 1}
+      scale: {x: 0.03, y: 0.03, z: 0.03}
     - name: right_ring3
       parentName: 
       position: {x: 0.022418618, y: -0.0013934821, z: -0.0069634393}
       rotation: {x: 0, y: 0, z: 0, w: 1}
       scale: {x: 1, y: 1, z: 1}
+    - name: JointViz
+      parentName: 
+      position: {x: 0, y: 0, z: 0}
+      rotation: {x: 0, y: 0, z: 0, w: 1}
+      scale: {x: 0.03, y: 0.03, z: 0.03}
+    - name: BoneSegment
+      parentName: 
+      position: {x: 0.011209369, y: -0.0006967485, z: -0.0034817234}
+      rotation: {x: -0.21587382, y: -0, z: -0.6950011, w: 0.6858367}
+      scale: {x: 0.015, y: 0.011758249, z: 0.015}
+    - name: BoneSegment
+      parentName: 
+      position: {x: 0.01379782, y: 0.0008609891, z: -0.0022856742}
+      rotation: {x: -0.11195466, y: -0, z: -0.6758284, w: 0.7285068}
+      scale: {x: 0.015, y: 0.014012272, z: 0.015}
+    - name: BoneSegment
+      parentName: 
+      position: {x: 0.047894776, y: -0.004132971, z: -0.011451039}
+      rotation: {x: -0.17116399, y: -0, z: -0.7159047, w: 0.6768924}
+      scale: {x: 0.015, y: 0.049417723, z: 0.015}
     - name: right_thumb1
       parentName: 
       position: {x: 0.03781718, y: -0.02014479, z: 0.03012592}
       rotation: {x: 0, y: 0, z: 0, w: 1}
       scale: {x: 1, y: 1, z: 1}
+    - name: JointViz
+      parentName: 
+      position: {x: 0, y: 0, z: 0}
+      rotation: {x: 0, y: 0, z: 0, w: 1}
+      scale: {x: 0.03, y: 0.03, z: 0.03}
     - name: right_thumb2
       parentName: 
       position: {x: 0.01743865, y: 0.0008341074, z: 0.024484564}
       rotation: {x: 0, y: 0, z: 0, w: 1}
       scale: {x: 1, y: 1, z: 1}
+    - name: JointViz
+      parentName: 
+      position: {x: 0, y: 0, z: 0}
+      rotation: {x: 0, y: 0, z: 0, w: 1}
+      scale: {x: 0.03, y: 0.03, z: 0.03}
     - name: right_thumb3
       parentName: 
       position: {x: 0.021343172, y: -0.00498572, z: 0.014434268}
       rotation: {x: 0, y: 0, z: 0, w: 1}
       scale: {x: 1, y: 1, z: 1}
+    - name: JointViz
+      parentName: 
+      position: {x: 0, y: 0, z: 0}
+      rotation: {x: 0, y: 0, z: 0, w: 1}
+      scale: {x: 0.03, y: 0.03, z: 0.03}
+    - name: BoneSegment
+      parentName: 
+      position: {x: 0.010671616, y: -0.00249286, z: 0.0072171353}
+      rotation: {x: 0.43211958, y: -0, z: -0.6389536, w: 0.6364048}
+      scale: {x: 0.015, y: 0.013121922, z: 0.015}
+    - name: BoneSegment
+      parentName: 
+      position: {x: 0.008719325, y: 0.0004170686, z: 0.01224228}
+      rotation: {x: 0.5679119, y: -0, z: -0.40448406, w: 0.7168464}
+      scale: {x: 0.015, y: 0.015035759, z: 0.015}
+    - name: BoneSegment
+      parentName: 
+      position: {x: 0.01890868, y: -0.010072395, z: 0.015062957}
+      rotation: {x: 0.5184328, y: -0, z: -0.65078956, w: 0.5547075}
+      scale: {x: 0.015, y: 0.026189297, z: 0.015}
+    - name: BoneSegment
+      parentName: 
+      position: {x: 0.1276491, y: 0.0038861483, z: -0.0027795993}
+      rotation: {x: -0.0151578775, y: -0, z: -0.6961027, w: 0.7177822}
+      scale: {x: 0.015, y: 0.12773848, z: 0.015}
+    - name: BoneSegment
+      parentName: 
+      position: {x: 0.12687096, y: -0.006664619, z: -0.0107004875}
+      rotation: {x: -0.060960885, y: -0, z: -0.72278655, w: 0.6883774}
+      scale: {x: 0.015, y: 0.12749575, z: 0.015}
+    - name: BoneSegment
+      parentName: 
+      position: {x: 0.048006184, y: 0.01627557, z: -0.0045715384}
+      rotation: {x: -0.055285838, y: -0, z: -0.5805622, w: 0.8123368}
+      scale: {x: 0.015, y: 0.050895847, z: 0.015}
+    - name: BoneSegment
+      parentName: 
+      position: {x: 0.040879592, y: 0.059416413, z: -0.01930764}
+      rotation: {x: -0.13645527, y: -0, z: -0.28891346, w: 0.94758064}
+      scale: {x: 0.015, y: 0.07466081, z: 0.015}
+    - name: BoneSegment
+      parentName: 
+      position: {x: -0.00072850287, y: 0.02646114, z: 0.012712283}
+      rotation: {x: 0.22200923, y: -0, z: 0.012722685, w: 0.9749616}
+      scale: {x: 0.015, y: 0.029365338, z: 0.015}
+    - name: BoneSegment
+      parentName: 
+      position: {x: -0.0027435184, y: 0.067590214, z: 0.00054623745}
+      rotation: {x: 0.004038203, y: -0, z: 0.02028221, w: 0.99978614}
+      scale: {x: 0.015, y: 0.06764808, z: 0.015}
+    - name: BoneSegment
+      parentName: 
+      position: {x: 0.0012664311, y: 0.054481614, z: -0.0133481575}
+      rotation: {x: -0.11982326, y: -0, z: -0.0113684535, w: 0.99273014}
+      scale: {x: 0.015, y: 0.05610725, z: 0.015}
     armTwist: 0.5
     foreArmTwist: 0.5
     upperLegTwist: 0.5
