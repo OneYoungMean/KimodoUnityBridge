@@ -160,7 +160,7 @@ namespace KimodoUnityBridge.Command
                     SessionContextCommand, AnimationAnalysisCommand),
                 GenerateAnimationCommand => CommandDocumentation(
                     "Submit one flat UI-oriented animation generation request for a character in the current scene context.",
-                    new[] { "Provide character, prompt, duration_seconds, and locomotion_mode. Use top-level pose_targets, root_targets, and effector_targets for hard targets.", "Travel requires exactly one of speed_mps or distance_m and both path angle fields; generation derives the missing distance when speed is supplied.", "Use in_source_clip/out_source_clip/inside_source_clip for source Clip context and loop_seam for explicit closure channels.", "Use wait_seconds for cooperative Editor waiting; raw backend replay is provided by genrate_raw." },
+                    new[] { "Provide character, prompt, duration_seconds, and locomotion_mode. Use top-level pose_targets, root_targets, and effector_targets for hard targets.", "Travel requires exactly one of speed_mps or distance_m and both path angle fields; generation derives the missing distance when speed is supplied.", "Use in_source_clip/out_source_clip/inside_source_clip for source Clip context, or the corresponding *_source_state object for an AnimatorController State whose Motion is an AnimationClip (BlendTrees require motion_path).", "Use wait_seconds for cooperative Editor waiting; raw backend replay is provided by genrate_raw." },
                     new[] { "The accepted response contains request_id, status, preflight check results, and warnings. Command generation blocks root speed above 7 m/s or root acceleration above 10 m/s² because the model may otherwise change the requested timing. UI generation keeps these values as non-blocking diagnostics. Use the returned preflight diagnostics to assess pose/effector constraints; use pose.analysis when measured sampled joint positions are needed.", "On completion, generation.get returns Clip metadata, asset path, animation_id, generation diagnostics, and post_analysis.analysis_path when analysis is enabled. Set analyze=false to omit the post-generation analysis pass." },
                     new[] { "A completed result is appended as a Timeline Clip; existing completed Clips are retained." },
                     new[] { "Map explicit path and direction requirements to supported trajectory fields; use confirmed scene/analysis evidence to resolve details the prompt leaves unspecified. Leave other optional fields at their schema defaults.", "analyze controls the full post-generation animation.analysis pass and defaults to true.", "Command checks validate supported request boundaries. Evaluate semantic and artistic quality with the task's acceptance criteria and analysis evidence." },
@@ -869,6 +869,19 @@ namespace KimodoUnityBridge.Command
             JObject rootTarget = AnimationRootTargetSchema();
             JObject effector = AnimationEffectorTargetSchema();
             JObject sourceClip = new JObject { ["type"] = "string", ["description"] = "Source AnimationClip name, path, GUID, or GlobalObjectId." };
+            JObject sourceState = new JObject
+            {
+                ["type"] = "object",
+                ["properties"] = new JObject
+                {
+                    ["controller"] = new JObject { ["type"] = "string", ["description"] = "AnimatorController name, Assets/Packages path, GUID, or GlobalObjectId." },
+                    ["layer"] = new JObject { ["type"] = "string", ["description"] = "Animator layer name." },
+                    ["state_path"] = new JObject { ["type"] = "string", ["description"] = "Nested state-machine path followed by the State name, using '/' or '.' separators." },
+                    ["motion_path"] = new JObject { ["type"] = "string", ["description"] = "Dot- or slash-separated BlendTree child indices/names selecting one leaf AnimationClip; required for BlendTree states. This selects one child, it does not evaluate a blended pose." }
+                },
+                ["required"] = new JArray("controller", "layer", "state_path"),
+                ["additionalProperties"] = false
+            };
             JObject seam = new JObject
             {
                 ["type"] = "array", ["minItems"] = 1, ["uniqueItems"] = true,
@@ -901,14 +914,17 @@ namespace KimodoUnityBridge.Command
                 new PropertyDefinition("root_targets", new JObject { ["type"] = "array", ["items"] = rootTarget }, false),
                 new PropertyDefinition("effector_targets", new JObject { ["type"] = "array", ["items"] = effector }, false),
                 new PropertyDefinition("in_source_clip", sourceClip.DeepClone() as JObject, false),
+                new PropertyDefinition("in_source_state", sourceState.DeepClone() as JObject, false),
                 new PropertyDefinition("in_window_frames", new JObject { ["type"] = "integer", ["minimum"] = 1, ["default"] = 1 }, false),
                 new PropertyDefinition("in_sample_count", new JObject { ["type"] = "integer", ["minimum"] = 1, ["default"] = 1 }, false),
                 new PropertyDefinition("in_post_apply", new JObject { ["type"] = "boolean", ["default"] = false }, false),
                 new PropertyDefinition("out_source_clip", sourceClip.DeepClone() as JObject, false),
+                new PropertyDefinition("out_source_state", sourceState.DeepClone() as JObject, false),
                 new PropertyDefinition("out_window_frames", new JObject { ["type"] = "integer", ["minimum"] = 1, ["default"] = 1 }, false),
                 new PropertyDefinition("out_sample_count", new JObject { ["type"] = "integer", ["minimum"] = 1, ["default"] = 1 }, false),
                 new PropertyDefinition("out_post_apply", new JObject { ["type"] = "boolean", ["default"] = false }, false),
                 new PropertyDefinition("inside_source_clip", sourceClip.DeepClone() as JObject, false),
+                new PropertyDefinition("inside_source_state", sourceState.DeepClone() as JObject, false),
                 new PropertyDefinition("inside_sampling_mode", new JObject { ["type"] = "string", ["enum"] = new JArray("uniform", "foot_exchange", "mixed"), ["default"] = "uniform" }, false),
                 new PropertyDefinition("inside_sample_count", new JObject { ["type"] = "integer", ["minimum"] = 1, ["default"] = 2 }, false),
                 new PropertyDefinition("inside_post_apply", new JObject { ["type"] = "boolean", ["default"] = false }, false),

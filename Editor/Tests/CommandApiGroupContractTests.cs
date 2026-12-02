@@ -7,6 +7,7 @@ using KimodoUnityBridge.Command;
 using Newtonsoft.Json.Linq;
 using NUnit.Framework;
 using UnityEditor;
+using UnityEditor.Animations;
 using UnityEngine;
 
 namespace KimodoUnityBridge.Command.Tests
@@ -18,6 +19,52 @@ namespace KimodoUnityBridge.Command.Tests
     /// </summary>
     public sealed class CommandApiGroupContractTests
     {
+        [Test]
+        public void AnimatorStateSource_ResolvesNestedStateAndBlendTreeLeafByPath()
+        {
+            AnimatorStateMachine root = new AnimatorStateMachine { name = "Root" };
+            AnimationClip walk = new AnimationClip { name = "Walk" };
+            AnimationClip run = new AnimationClip { name = "Run" };
+            BlendTree tree = null;
+            try
+            {
+                AnimatorStateMachine locomotion = root.AddStateMachine("Locomotion");
+                AnimatorState direct = locomotion.AddState("Walk");
+                direct.motion = walk;
+
+                MethodInfo findState = typeof(command_context).GetMethod(
+                    "FindAnimatorState",
+                    BindingFlags.Static | BindingFlags.NonPublic,
+                    null,
+                    new[] { typeof(AnimatorStateMachine), typeof(string) },
+                    null);
+                Assert.That(findState, Is.Not.Null);
+                AnimatorState resolved = (AnimatorState)findState.Invoke(null, new object[] { root, "Locomotion/Walk" });
+                Assert.That(resolved, Is.SameAs(direct));
+                Assert.That(resolved.motion, Is.SameAs(walk));
+
+                tree = new BlendTree { name = "MoveTree" };
+                tree.AddChild(walk);
+                tree.AddChild(run);
+                MethodInfo findMotion = typeof(command_context).GetMethod(
+                    "FindBlendTreeMotion",
+                    BindingFlags.Static | BindingFlags.NonPublic,
+                    null,
+                    new[] { typeof(BlendTree), typeof(string) },
+                    null);
+                Assert.That(findMotion, Is.Not.Null);
+                Assert.That(findMotion.Invoke(null, new object[] { tree, "1" }), Is.SameAs(run));
+                Assert.That(findMotion.Invoke(null, new object[] { tree, "Walk" }), Is.SameAs(walk));
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(root);
+                UnityEngine.Object.DestroyImmediate(tree);
+                UnityEngine.Object.DestroyImmediate(walk);
+                UnityEngine.Object.DestroyImmediate(run);
+            }
+        }
+
         [Test]
         public void AnimationClipInspectorApi_UsesOneTypedFactSourceAndReadsBackSettings()
         {
@@ -718,7 +765,8 @@ namespace KimodoUnityBridge.Command.Tests
             {
                 "duration_seconds", "locomotion_mode", "speed_mps", "distance_m", "path_start_angle_degrees",
                 "path_end_angle_degrees", "loop_enabled", "loop_seam", "pose_targets", "root_targets",
-                "effector_targets", "in_source_clip", "out_source_clip", "inside_source_clip", "output_mode",
+                "effector_targets", "in_source_clip", "in_source_state", "out_source_clip", "out_source_state",
+                "inside_source_clip", "inside_source_state", "output_mode",
                 "output_folder", "output_name"
             })
             {

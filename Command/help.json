@@ -2407,7 +2407,7 @@
         "behavior": [
           "Provide character, prompt, duration_seconds, and locomotion_mode. Use top-level pose_targets, root_targets, and effector_targets for hard targets.",
           "Travel requires exactly one of speed_mps or distance_m and both path angle fields; generation derives the missing distance when speed is supplied.",
-          "Use in_source_clip/out_source_clip/inside_source_clip for source Clip context and loop_seam for explicit closure channels.",
+          "Use in_source_clip/out_source_clip/inside_source_clip for source Clip context, or the corresponding *_source_state object for an AnimatorController State whose Motion is an AnimationClip (BlendTrees require motion_path).",
           "Use wait_seconds for cooperative Editor waiting; raw backend replay is provided by genrate_raw."
         ],
         "result_notes": [
@@ -2640,6 +2640,33 @@
             "type": "string",
             "description": "Source AnimationClip name, path, GUID, or GlobalObjectId."
           },
+          "in_source_state": {
+            "type": "object",
+            "properties": {
+              "controller": {
+                "type": "string",
+                "description": "AnimatorController name, Assets/Packages path, GUID, or GlobalObjectId."
+              },
+              "layer": {
+                "type": "string",
+                "description": "Animator layer name."
+              },
+              "state_path": {
+                "type": "string",
+                "description": "Nested state-machine path followed by the State name, using '/' or '.' separators."
+              },
+              "motion_path": {
+                "type": "string",
+                "description": "Dot- or slash-separated BlendTree child indices/names selecting one leaf AnimationClip; required for BlendTree states. This selects one child, it does not evaluate a blended pose."
+              }
+            },
+            "required": [
+              "controller",
+              "layer",
+              "state_path"
+            ],
+            "additionalProperties": false
+          },
           "in_window_frames": {
             "type": "integer",
             "minimum": 1,
@@ -2658,6 +2685,33 @@
             "type": "string",
             "description": "Source AnimationClip name, path, GUID, or GlobalObjectId."
           },
+          "out_source_state": {
+            "type": "object",
+            "properties": {
+              "controller": {
+                "type": "string",
+                "description": "AnimatorController name, Assets/Packages path, GUID, or GlobalObjectId."
+              },
+              "layer": {
+                "type": "string",
+                "description": "Animator layer name."
+              },
+              "state_path": {
+                "type": "string",
+                "description": "Nested state-machine path followed by the State name, using '/' or '.' separators."
+              },
+              "motion_path": {
+                "type": "string",
+                "description": "Dot- or slash-separated BlendTree child indices/names selecting one leaf AnimationClip; required for BlendTree states. This selects one child, it does not evaluate a blended pose."
+              }
+            },
+            "required": [
+              "controller",
+              "layer",
+              "state_path"
+            ],
+            "additionalProperties": false
+          },
           "out_window_frames": {
             "type": "integer",
             "minimum": 1,
@@ -2675,6 +2729,33 @@
           "inside_source_clip": {
             "type": "string",
             "description": "Source AnimationClip name, path, GUID, or GlobalObjectId."
+          },
+          "inside_source_state": {
+            "type": "object",
+            "properties": {
+              "controller": {
+                "type": "string",
+                "description": "AnimatorController name, Assets/Packages path, GUID, or GlobalObjectId."
+              },
+              "layer": {
+                "type": "string",
+                "description": "Animator layer name."
+              },
+              "state_path": {
+                "type": "string",
+                "description": "Nested state-machine path followed by the State name, using '/' or '.' separators."
+              },
+              "motion_path": {
+                "type": "string",
+                "description": "Dot- or slash-separated BlendTree child indices/names selecting one leaf AnimationClip; required for BlendTree states. This selects one child, it does not evaluate a blended pose."
+              }
+            },
+            "required": [
+              "controller",
+              "layer",
+              "state_path"
+            ],
+            "additionalProperties": false
           },
           "inside_sampling_mode": {
             "type": "string",

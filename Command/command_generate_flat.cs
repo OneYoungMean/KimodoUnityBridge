@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using Newtonsoft.Json.Linq;
+using UnityEngine;
 using KimodoBridge;
 
 namespace KimodoUnityBridge.Command
@@ -75,8 +76,8 @@ namespace KimodoUnityBridge.Command
             JArray seam = arguments["loop_seam"] as JArray;
             if (seam != null && !loopEnabled)
                 throw new InvalidOperationException("loop_seam can only be supplied when loop_enabled is true.");
-            if (loopEnabled && arguments.Property("out_source_clip") != null)
-                throw new InvalidOperationException("loop_enabled cannot be combined with out_source_clip; choose loop closure or an outside Out source.");
+            if (loopEnabled && (arguments.Property("out_source_clip") != null || arguments.Property("out_source_state") != null))
+                throw new InvalidOperationException("loop_enabled cannot be combined with an Out source; choose loop closure or an outside Out source.");
             HashSet<string> seamValues = new HashSet<string>(StringComparer.Ordinal);
             foreach (JToken token in seam ?? new JArray("pose"))
             {
@@ -249,33 +250,61 @@ namespace KimodoUnityBridge.Command
 
         private static JObject BuildFlatInOut(JObject arguments)
         {
-            bool hasIn = arguments.Property("in_source_clip") != null;
-            bool hasOut = arguments.Property("out_source_clip") != null;
+            string inSource = ResolveFlatConstraintSource(arguments, "in");
+            string outSource = ResolveFlatConstraintSource(arguments, "out");
+            bool hasIn = inSource != null;
+            bool hasOut = outSource != null;
             if (!hasIn && !hasOut) return null;
             JObject result = new JObject { ["mode"] = "outside" };
-            if (hasIn) result["in"] = BuildFlatInOutSide(arguments, "in");
-            if (hasOut) result["out"] = BuildFlatInOutSide(arguments, "out");
+            if (hasIn) result["in"] = BuildFlatInOutSide(arguments, "in", inSource);
+            if (hasOut) result["out"] = BuildFlatInOutSide(arguments, "out", outSource);
             return result;
         }
 
-        private static JObject BuildFlatInOutSide(JObject arguments, string side)
+        private static string ResolveFlatConstraintSource(JObject arguments, string side)
+        {
+            string clipKey = side + "_source_clip";
+            string stateKey = side + "_source_state";
+            bool hasClip = arguments.Property(clipKey) != null;
+            bool hasState = arguments.Property(stateKey) != null;
+            if (hasClip && hasState)
+                throw new InvalidOperationException($"{clipKey} and {stateKey} are mutually exclusive.");
+            if (hasClip) return RequiredStringValue(arguments, clipKey);
+            if (!hasState) return null;
+            JObject state = arguments[stateKey] as JObject
+                ?? throw new InvalidOperationException($"{stateKey} must be an object.");
+            return GetAnimatorStateClipReference(state, stateKey);
+        }
+
+        private static JObject BuildFlatInOutSide(JObject arguments, string side, string resolvedSource)
         {
             string prefix = side + "_";
             return new JObject
             {
-                ["source"] = new JObject { ["clip"] = RequiredStringValue(arguments, prefix + "source_clip") },
+                ["source"] = new JObject { ["clip"] = resolvedSource },
                 ["window_frames"] = arguments.Value<int?>(prefix + "window_frames") ?? 1,
                 ["sample_count"] = arguments.Value<int?>(prefix + "sample_count") ?? 1,
                 ["post_apply"] = arguments.Value<bool?>(prefix + "post_apply") ?? false
             };
         }
 
+        private static string GetAnimatorStateClipReference(JObject state, string fieldName)
+        {
+            string controller = RequiredStringValue(state, "controller");
+            string layer = RequiredStringValue(state, "layer");
+            string statePath = RequiredStringValue(state, "state_path");
+            string motionPath = state.Value<string>("motion_path");
+            AnimationClip clip = ResolveAnimatorStateClip(controller, layer, statePath, motionPath, fieldName);
+            return GetObjectReference(clip);
+        }
+
         private static JObject BuildFlatInside(JObject arguments)
         {
-            if (arguments.Property("inside_source_clip") == null) return null;
+            string source = ResolveFlatConstraintSource(arguments, "inside");
+            if (source == null) return null;
             return new JObject
             {
-                ["source"] = new JObject { ["clip"] = RequiredStringValue(arguments, "inside_source_clip") },
+                ["source"] = new JObject { ["clip"] = source },
                 ["sampling_mode"] = arguments.Value<string>("inside_sampling_mode") ?? "uniform",
                 ["sample_count"] = arguments.Value<int?>("inside_sample_count") ?? 2,
                 ["post_apply"] = arguments.Value<bool?>("inside_post_apply") ?? false

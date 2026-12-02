@@ -13,6 +13,7 @@ using KimodoBridge;
 using KimodoBridge.Editor;
 using TimelineInject;
 using UnityEditor;
+using UnityEditor.Animations;
 using UnityEngine;
 using UnityEngine.Playables;
 
@@ -122,6 +123,134 @@ namespace KimodoUnityBridge.Command
                     : $"AnimationClip name '{name}' is ambiguous; use a unique project clip name or an Assets/ or Packages/ path.");
             }
             return matches[0];
+        }
+
+        private static AnimationClip ResolveAnimatorStateClip(
+            string controllerReference,
+            string layerName,
+            string statePath,
+            string motionPath,
+            string fieldName)
+        {
+            RuntimeAnimatorController runtimeController = ResolveRuntimeAnimatorController(controllerReference);
+            if (!(runtimeController is AnimatorController controller))
+            {
+                throw new InvalidOperationException(
+                    $"{fieldName}.controller must resolve to an AnimatorController asset (AnimatorOverrideController is not supported).");
+            }
+
+            AnimatorControllerLayer layer = controller.layers.FirstOrDefault(item =>
+                string.Equals(item.name, layerName, StringComparison.OrdinalIgnoreCase));
+            if (layer == null || layer.stateMachine == null)
+                throw new InvalidOperationException($"Animator layer '{layerName}' was not found in controller '{controller.name}'.");
+
+            string normalizedStatePath = statePath.Trim();
+            string layerPrefix = layer.name + ".";
+            if (normalizedStatePath.StartsWith(layerPrefix, StringComparison.OrdinalIgnoreCase))
+                normalizedStatePath = normalizedStatePath.Substring(layerPrefix.Length);
+            string slashLayerPrefix = layer.name + "/";
+            if (normalizedStatePath.StartsWith(slashLayerPrefix, StringComparison.OrdinalIgnoreCase))
+                normalizedStatePath = normalizedStatePath.Substring(slashLayerPrefix.Length);
+            AnimatorState state = FindAnimatorState(layer.stateMachine, normalizedStatePath);
+            if (state == null)
+                throw new InvalidOperationException(
+                    $"Animator state '{statePath}' was not found in layer '{layerName}' of controller '{controller.name}'.");
+            if (state.motion == null)
+                throw new InvalidOperationException($"Animator state '{statePath}' has no Motion.");
+
+            Motion motion = state.motion;
+            if (motion is AnimationClip clip)
+                return clip;
+            if (!(motion is BlendTree blendTree))
+                throw new InvalidOperationException(
+                    $"Animator state '{statePath}' uses unsupported Motion type '{motion.GetType().Name}'.");
+            if (string.IsNullOrWhiteSpace(motionPath))
+                throw new InvalidOperationException(
+                    $"Animator state '{statePath}' uses a BlendTree; provide motion_path to select a leaf AnimationClip.");
+
+            Motion selected = FindBlendTreeMotion(blendTree, motionPath);
+            if (!(selected is AnimationClip selectedClip))
+                throw new InvalidOperationException(
+                    $"BlendTree motion_path '{motionPath}' did not resolve to a leaf AnimationClip.");
+            return selectedClip;
+        }
+
+        private static RuntimeAnimatorController ResolveRuntimeAnimatorController(string reference)
+        {
+            if (string.IsNullOrWhiteSpace(reference))
+                throw new InvalidOperationException("Animator Controller reference is empty.");
+            string trimmed = reference.Trim();
+            if (GlobalObjectId.TryParse(trimmed, out GlobalObjectId globalId))
+            {
+                if (GlobalObjectId.GlobalObjectIdentifierToObjectSlow(globalId) is RuntimeAnimatorController globalController)
+                    return globalController;
+                throw new InvalidOperationException($"Animator Controller GlobalObjectId '{reference}' does not resolve to a RuntimeAnimatorController.");
+            }
+
+            bool isPath = trimmed.StartsWith("Assets/", StringComparison.OrdinalIgnoreCase) ||
+                          trimmed.StartsWith("Packages/", StringComparison.OrdinalIgnoreCase);
+            string assetPath = isPath ? trimmed : AssetDatabase.GUIDToAssetPath(trimmed);
+            if (isPath || !string.IsNullOrWhiteSpace(assetPath))
+            {
+                RuntimeAnimatorController controller = AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>(assetPath);
+                if (controller != null) return controller;
+                throw new InvalidOperationException($"Animator Controller reference '{reference}' does not resolve to a controller at '{assetPath}'.");
+            }
+
+            RuntimeAnimatorController[] matches = AssetDatabase.FindAssets("t:AnimatorController", new[] { "Assets" })
+                .Select(guid => AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>(AssetDatabase.GUIDToAssetPath(guid)))
+                .Where(item => item != null && string.Equals(item.name, trimmed, StringComparison.OrdinalIgnoreCase))
+                .Distinct().ToArray();
+            if (matches.Length == 1) return matches[0];
+            throw new InvalidOperationException(matches.Length == 0
+                ? $"Animator Controller '{reference}' was not found under Assets."
+                : $"Animator Controller name '{reference}' is ambiguous; use an Assets/ path, GUID, or GlobalObjectId.");
+        }
+
+        private static AnimatorState FindAnimatorState(AnimatorStateMachine machine, string statePath)
+        {
+            string[] parts = (statePath ?? string.Empty).Split(new[] { '/', '.' }, StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length == 0) return null;
+            return FindAnimatorState(machine, parts, 0);
+        }
+
+        private static AnimatorState FindAnimatorState(AnimatorStateMachine machine, string[] parts, int index)
+        {
+            if (machine == null || parts == null || index < 0 || index >= parts.Length)
+                return null;
+            foreach (ChildAnimatorState child in machine.states)
+            {
+                if (index == parts.Length - 1 && string.Equals(child.state.name, parts[index], StringComparison.OrdinalIgnoreCase))
+                    return child.state;
+            }
+            foreach (ChildAnimatorStateMachine childMachine in machine.stateMachines)
+            {
+                if (string.Equals(childMachine.stateMachine.name, parts[index], StringComparison.OrdinalIgnoreCase))
+                {
+                    AnimatorState nested = FindAnimatorState(childMachine.stateMachine, parts, index + 1);
+                    if (nested != null) return nested;
+                }
+            }
+            return null;
+        }
+
+        private static Motion FindBlendTreeMotion(BlendTree tree, string motionPath)
+        {
+            string[] parts = motionPath.Split(new[] { '/', '.' }, StringSplitOptions.RemoveEmptyEntries);
+            Motion current = tree;
+            foreach (string part in parts)
+            {
+                if (!(current is BlendTree currentTree)) return null;
+                ChildMotion[] children = currentTree.children;
+                int index;
+                if (!int.TryParse(part, NumberStyles.Integer, CultureInfo.InvariantCulture, out index))
+                {
+                    index = Array.FindIndex(children, child => string.Equals(child.motion?.name, part, StringComparison.OrdinalIgnoreCase));
+                }
+                if (index < 0 || index >= children.Length) return null;
+                current = children[index].motion;
+            }
+            return current;
         }
 
         private static string GetObjectReference(UnityEngine.Object target)
