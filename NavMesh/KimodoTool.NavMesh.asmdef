@@ -1,0 +1,25 @@
+{
+    "name": "KimodoTool.NavMesh",
+    "rootNamespace": "KimodoBridge.NavMesh",
+    "references": [
+        "GUID:ff86ae37735575640ba2ef5dc2b53cc9",
+        "GUID:8c4dd21966739024fbd72155091d199e"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [
+        "KIMODO_HAS_AI_NAVIGATION"
+    ],
+    "versionDefines": [
+        {
+            "name": "com.unity.ai.navigation",
+            "expression": "1.0.0",
+            "define": "KIMODO_HAS_AI_NAVIGATION"
+        }
+    ],
+    "noEngineReferences": false
+}
