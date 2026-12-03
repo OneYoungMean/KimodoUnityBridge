@@ -944,14 +944,27 @@ class QuickServerProtocolV2Tests(unittest.TestCase):
 
     def test_loop_window_limit_uses_sample_density_and_reports_clamping(self):
         model = SimpleNamespace(fps=30)
-        for samples, expected in ((1, 1), (2, 4), (4, 6)):
+        for samples, expected in ((1, 8), (2, 4), (4, 6)):
             plan = {"target_frame_count": 8, "loop": {"enabled": True, "window_frames": 8, "sample_count": samples}}
             warnings = []
             with patch.object(kimodo_runtime, "_build_generate_flatbuffer_payload", return_value=encode_kmb1(self._small_kmb(8))), patch.object(kimodo_runtime, "_out"):
                 items, padding = kimodo_runtime._loop_clip_constraints({}, model, plan, [], warnings)
             self.assertEqual(padding, expected - 1)
-            self.assertEqual(len(warnings), 1)
+            self.assertEqual(len(warnings), 0 if expected == 8 else 1)
             self.assertEqual(len(items[0]["source_frame_indices"]), min(samples, expected))
+
+    def test_loop_uniform_sampling_keeps_terminal_seam_frame(self):
+        model = SimpleNamespace(fps=30)
+        motion = self._small_kmb(8)
+        for samples, expected in ((1, [3]), (2, [0, 3]), (3, [0, 2, 3])):
+            plan = {
+                "target_frame_count": 8,
+                "loop": {"enabled": True, "window_frames": 4, "sample_count": samples},
+            }
+            with patch.object(kimodo_runtime, "_build_generate_flatbuffer_payload", return_value=encode_kmb1(motion)):
+                items, _ = kimodo_runtime._loop_clip_constraints({}, model, plan, [])
+            self.assertEqual(items[0]["source_frame_indices"], expected)
+            self.assertEqual(items[0]["source_frame_indices"][-1], 3)
 
     def test_loop_seam_channels_build_independent_masks(self):
         motion = self._small_kmb(8)

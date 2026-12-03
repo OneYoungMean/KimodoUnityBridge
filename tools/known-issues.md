@@ -2,6 +2,10 @@
 
 This is an informational record of observations from animation-agent tests. When a listed symptom appears, continue through the best available route and verify it with the relevant evidence. The entries are observations and optional workarounds. Revisit this file when the execution loop, Pose test, command schema, or Unity/API integration changes.
 
+## FlowHMR dependency validation
+
+FlowHMR setup installs its raw-video packages with `--no-deps` so it does not replace the shared Kimodo runtime. The explicit package list must therefore include `joblib` and `threadpoolctl` alongside `scikit-learn`. When either package is absent, the first failure can occur in `sklearn` and then surface as a wrapped `transformers` or `pytorch_lightning` import error. Check the first `ModuleNotFoundError` in `setup.log`, then rerun the FlowHMR probe after the missing package is installed. A successful setup marker alone does not establish that the FlowHMR import chain is ready.
+
 ## Composite actions and pose/constraint selection
 
 - A composite action can use one Clip when its beats share timing and acceptance evidence. Use separate Clips when approach and interaction need independent revision, continuation, or verification; choose the boundary from the task's dependencies and criteria.

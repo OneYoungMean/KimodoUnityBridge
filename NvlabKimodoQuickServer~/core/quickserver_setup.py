@@ -18,8 +18,8 @@ BITSANDBYTES_REQUIRED = "0.49.2"
 # FlowHMR's checked-in requirements describe the original Python 3.10 / torch
 # 2.5 environment and include a web-only ``huggingface_hub<1`` constraint.  The
 # QuickServer already owns the compatible torch/numpy/scipy/HF runtime, so this
-# list contains only the raw-video inference imports that are absent from that
-# environment.  Every package is installed with ``--no-deps`` below: resolving
+# list contains the raw-video inference packages and their missing runtime
+# dependencies. Every package is installed with ``--no-deps`` below: resolving
 # the upstream requirements would silently replace the Kimodo runtime.
 FLOWHMR_RUNTIME_PACKAGES = (
     "opencv-python==4.11.0.86",
@@ -41,8 +41,10 @@ FLOWHMR_RUNTIME_PACKAGES = (
     "braceexpand==0.1.7",
     "termcolor==3.1.0",
     "ftfy==6.3.1",
+    "joblib==1.6.0",
     "scikit-learn==1.7.2",
     "submitit==1.5.3",
+    "threadpoolctl==3.8.0",
     "torchmetrics==1.8.2",
 )
 

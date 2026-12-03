@@ -1,0 +1,27 @@
+{
+    "name": "KimodoTool.UnityCli.Editor",
+    "rootNamespace": "KimodoUnityBridge.Command.UnityCli",
+    "references": [
+        "GUID:65b07cf2426246578f02bb2b9c24854e",
+        "Unity.Pipeline"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [
+        "KIMODO_UNITY_CLI"
+    ],
+    "versionDefines": [
+        {
+            "name": "com.unity.pipeline",
+            "expression": "0.0.0",
+            "define": "KIMODO_UNITY_CLI"
+        }
+    ],
+    "noEngineReferences": false
+}

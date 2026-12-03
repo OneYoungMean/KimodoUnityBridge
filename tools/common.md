@@ -7,7 +7,7 @@ description: Shared execution, evidence, recognition, comparison, revision, and 
 
 [简体中文](common_zh.md)
 
-This file is the active shared contract for the root Skill. It replaces the former four phase manuals with one loop and keeps the useful evidence rules from the historical recognition and comparison procedures. It coordinates Kimodo commands and Unity/project APIs as equal implementation routes for one animation task.
+This file is the cross-task contract for the root Skill. It defines route selection, evidence collection, command or Unity API execution, verification, revision, and reporting. For `animation.generate`, read [Animation generate guide](Kimodo_animation_generate_AI_guide_en.md) after this contract. The guide owns generation-specific prompt design, target fields, source-Clip relationships, keyframe refinement, and generation examples.
 
 ## Scope and task routing
 
@@ -32,7 +32,7 @@ string schema = KimodoUnityBridge.Command.command_dispatcher.GetCommandDefinitio
 string result = KimodoUnityBridge.Api.Animation.Generate(argumentsJson);
 ```
 
-Plan the complete visible Unity result before choosing tools. Kimodo commands, Unity Editor APIs, Timeline APIs, AnimationClip/AnimationCurve APIs, runtime APIs, and project-local tools are peer routes in the same execution loop. Honor a user-specified command or tool route and invoke it. When the user has not specified a route, choose the route that directly produces the requested result. Read the live schema or `kimodo.help` when available; when the connected Editor is unavailable, use the checked-in help as the starting reference and adapt to structured errors from the call. Use protocol command names, not internal C# handler names. With Unity CLI, execute the dispatcher in the connected Editor. Command frames use 60 FPS; use the documented Clip-relative or Timeline-global origin for each field. For each subtask, record `subtask → route → output → acceptance check`. If an operation is better represented by an allowed Unity or project API, use that API directly and record the route.
+Plan the complete visible Unity result before choosing tools. Kimodo commands, Unity Editor APIs, Timeline APIs, AnimationClip/AnimationCurve APIs, runtime APIs, and project-local tools are peer routes in the same execution loop. Honor a user-specified command or tool route and invoke it. When the user has not specified a route, choose the route that directly produces the requested result. Read the live schema or `kimodo.help` when available; when the connected Editor is unavailable, use the checked-in help as the starting reference and adapt to structured errors from the call. Use protocol command names, not internal C# handler names. Run Unity command-line invocations through PowerShell, and execute the dispatcher in the connected Editor. Command frames use 60 FPS; use the documented Clip-relative or Timeline-global origin for each field. For each subtask, record `subtask → route → output → acceptance check`. If an operation is better represented by an allowed Unity or project API, use that API directly and record the route.
 
 [`Command/help.json`](../Command/help.json) is the checked-in command reference; compare it with the connected Editor's live schema whenever that schema is available.
 
@@ -46,7 +46,7 @@ Coordinate-space contract:
 
 - Public command positions and targets (`root`, `effector`, and `pose.set`) are expressed in Unity World space.
 - Build point constraints using the supported Root2D, Effector, and FullBody compositions described by the live input schema. `root.rotation` and `effector.*.rotation` use Euler degrees `[x,y,z]`; omitted transform channels retain sampled values. The schema and structured command errors describe invalid transforms, missing root context, and duplicate frames.
-- `animation.analysis.root_trajectory` is returned in World space. The analyzed Clip begins at frame zero, so its trajectory's zero origin is the World reference used by the command. When `animation.generate` consumes its `root_path`, generation resolves that World path once against the target character's World root position and planar heading.
+- `animation.analysis.root_trajectory` is returned in World space. The analyzed Clip begins at frame zero, so its trajectory's zero origin is the World reference used by the command.
 - Local joint rotations and camera-specific fields keep their documented spaces; the World-space rule applies to position and target fields.
 
 At the start of a task, keep a compact loop state:
@@ -107,53 +107,17 @@ Resolve missing facts through available context first. Ask when unresolved alter
 
 ## Intent-to-criteria loop
 
-Apply only the work required by the selected route; inspection/comparison does not generate or edit source animation:
+Apply only the work required by the selected route. Inspection and comparison do not generate or edit source animation:
 
 1. Resolve participating characters and objects from the current scene. Identify the visible result, action order, contact points, duration, and ending state. State assumptions.
-2. Identify independently testable action beats. Split into Clips when local revision and continuation needs justify it. Record dependencies between character Clips, prop motion, and Timeline bindings.
-3. Select relevant criteria, distinguishing required constraints from quality preferences. Criteria may be semantic, spatial, temporal, contact-related, structural, visual, or playback-related. State their observable checks and tolerances where needed, and judge each criterion against its own evidence.
-4. Gather the smallest evidence needed: `session.context`, `pose.get`, `pose.analysis`, an existing Clip analysis, or a confirmed object Transform. When a point-constraint preview will help assess the requested pose, pass the same constraints to `pose.analysis` and inspect its image, measured world-space joints, target distances, and warnings. Set `combine=true` to render multiple previews together as opaque poses in one SceneView image. Its `camera` object is shared with `animation.analysis`; SceneView lighting, skybox, gizmos, and grid keep their current settings unless explicitly supplied. For measurements of the generated pose, sample the completed Clip with `pose.get` and analyze that sample.
-5. When a task calls for an action-specific starting Pose or Clip continuation, resolve a suitable source with `pose.get` and use its returned `{track,index}` reference. If such a Pose is required and no suitable source exists, select or generate a preliminary Clip, materialize the intended frame, and inspect it with `pose.analysis`. When no explicit action Pose is needed, generation can use the Avatar rest-pose initialization described by the command schema.
-6. For generation, construct a short semantic prompt and supported structured constraints from the user's explicit requirements and confirmed scene evidence. Map explicit root position, heading, path, Pose, hand/foot target, loop, duration, continuation, and root-motion requirements to supported Kimodo fields; use confirmed evidence for unspecified details and leave other optional fields at their schema defaults. `enable_root_motion` defaults to true; set it to false only when the generated Humanoid Clip should use Lock Root for horizontal root translation. This switch does not change the existing rotation or Y-axis bake settings. Use Unity or project APIs for object curves, Timeline tracks, bindings, and other asset edits. Inspect a `pose.get` result and use its returned reference for a continuation source. Generate dependent Clips in order from their evaluated predecessor endings. Report whether a constraint used an explicit Pose or the command's Avatar rest-pose initialization.
-7. Generate or edit candidates only when required, poll asynchronous requests, and retain the IDs and submitted settings. For API outputs without Kimodo IDs, retain the actual asset/track references. Inspection routes use the existing output as their subject.
-8. Evaluate relevant hard requirements, then structure, scene interaction, and playback/quality criteria as applicable. Use `animation.analysis` for Humanoid Clip evaluation; use evaluated scene measurements and appropriate APIs for prop/Timeline checks. Open returned images before visual claims. Validate the evidence-to-output mapping below before accepting any criterion.
-9. When there are multiple candidates or the user requests a comparison, use identical conditions and decide each criterion independently.
-10. When evidence shows a criterion failed, target the relevant input and create a derived candidate. When evidence is incomplete, gather the corresponding measurement or report `unknown`.
-11. Apply the stopping and handoff rules below. Submit a revised request when new evidence or a changed input gives it a distinct purpose.
-
-## Keyframe-led generation and revision
-
-### Reusable tip: generate the span first, then refine selected middle poses
-
-When a motion is defined by a start Pose, an end Pose, a root displacement or distance, and a short semantic prompt, first generate the full span with only the endpoint constraints and the trajectory requirement. After the Clip completes, run `animation.analysis`, inspect the returned key poses and phase changes, and materialize only a few useful middle frames with `pose.get`. Use those middle Poses for a targeted derived generation or for local curve edits when they address a specific gait phase, contact, drift, or endpoint problem. Keep the original candidate and compare both candidates with the same criteria and sampling settings. Do not turn every analysis keyframe into a hard constraint: too many fixed middle Poses can suppress the model's interpolation and make the motion stiff. For exact prop contact, use deterministic IK or baked curves after this pass; middle-Pose refinement is best used to improve the natural full-body transition.
-
-For a task that depends on keyframe-level motion:
-
-1. Inspect the available Clip and analysis first. When usable keyframe data is absent, generate an initial candidate from the task's established semantic prompt and supported constraints, then obtain its full `animation.analysis` result. Reuse `generation.get`'s `post_analysis` when it completed successfully and contains the full usable keyframe data; when it is missing, failed, or incomplete, run `animation.analysis` on the completed Clip.
-2. Use analysis keyframes as observations and frame-selection hints. Inspect relevant frames with `pose.get` and the available analysis evidence, then identify and edit the actual curves through the Unity AnimationClip/AnimationCurve API or another verified project API. Preserve the original Clip and make a derived candidate.
-3. Revise only keys that conflict with the declared action, phase, trajectory, contact, or endpoint criteria, or are demonstrably redundant. Keep keys needed to preserve intended phase changes, contacts, and transitions. Record which frames/curves changed and the evidence that motivated each change.
-4. After each generation or keyframe edit, evaluate the candidate with the same criteria and comparable analysis settings, then compare it with the immediately previous candidate and the current best. Keep the best candidate that satisfies hard requirements. If a new candidate does not improve on the immediately previous candidate under the declared target criterion, reject that branch, retain the best candidate, and stop that revision loop.
-
-## Clip transition constraints
-
-Represent every transition between adjacent animation Clips with `animation.generate`'s `in_source_clip` and/or `out_source_clip` fields, referencing completed source Clips. Inspect the generated `inout_sampling` and evaluate the assembled Timeline seam.
-
-When a transition is short, increase the Outside `window_frames` and, where useful, `sample_count` to provide a wider boundary context. The window is capped by available source-Clip frames, and the requested sample count must fit distinct model frames. Outside context is padded and cropped while preserving the requested output duration. The separate `inside` constraint uses the original AnimationClip's overlapping body poses; `post_apply` uses generated root XZ and Yaw while preserving the source height, Pitch/Roll, and body pose. Use the available source range and returned `inout_sampling` to determine whether the transition has enough context for verification.
-
-Command `inout` also creates source-window evidence Clips around the generated Clip on the target Timeline when compatible source assets are available. The placements appear in `inout_sampling.evidence_clips`; the full In/Out context range is reserved and checked for overlap with existing track Clips. Inspect the generated and evidence Clips together when assessing the assembled seam.
-
-## Source-Clip compatibility and retargeting
-
-Reference preparation for `inout`, `inside`, and ARDY Timeline history checks the source rig before sampling. A Generic humanoid Clip embedded in a model can generate and cache its missing Humanoid Avatar, then retarget to the bound character or model profile. Model import settings and source Clips are preserved. Command reference derivatives persist across reloads; history sampling temporarily substitutes compatible Clips and restores the Timeline afterwards. A standalone bone `.anim` must match the supplied character's bone paths; otherwise supply its original model Clip or use its original character. An unknown rig produces an error instead of a rest-pose reference. Humanoid muscle Clips use Unity's existing retargeting.
-
-## Generated output mode
-
-`animation.generate` uses flat UI fields: `duration_seconds`, `locomotion_mode`, optional speed/distance and path angles, top-level target arrays, and top-level source Clip fields. `output_mode` defaults to `auto`; it selects the output representation from the bound character Animator and available Avatar/skeleton information. Use `genrate_raw` only to replay the exact backend request returned by `generation.get(include_request_json=true)`; pass its `backend_request_attachments_base64` as `attachments_base64` when the captured request includes a KMB attachment manifest.
-
-## Prompt wording
-
-Write every Kimodo prompt as one concise natural-language sentence without commas. Build it from the action, phase, trajectory/direction, speed, body state, object/contact, and intended ending. Put additional constraints in supported structured fields. Dataset-style labels often encode these as tokens such as `walk_ff_225_stop`, `jog_arc_cw_loop`, or `two_hands_walk_ff_start`.
-
+2. Identify independently testable action beats. Split into Clips when local revision or continuation needs justify it. Record dependencies between character Clips, prop motion, and Timeline bindings.
+3. Select relevant criteria, distinguishing required constraints from quality preferences. State observable checks and tolerances where needed.
+4. Gather the smallest evidence needed from `session.context`, `pose.get`, `pose.analysis`, existing Clip analysis, or confirmed object Transforms.
+5. Choose the implementation route and record the capability evidence for that route. For generation-specific field construction, follow [Animation generate guide](Kimodo_animation_generate_AI_guide_en.md).
+6. Execute only when required references and criteria are clear. Retain IDs, asset paths, Timeline bindings, and submitted settings. Use the appropriate Unity or project API for object curves, Timeline tracks, bindings, and other asset edits.
+7. Evaluate hard requirements first, then structure, scene interaction, and playback or quality criteria as applicable. Open returned images before making visual claims.
+8. When evidence shows a criterion failed, target the relevant input and create a derived candidate. When evidence is incomplete, gather the corresponding measurement or report `unknown`.
+9. Apply the stopping and handoff rules below. Submit a revision only when new evidence or a changed input gives it a distinct purpose.
 ## Recognition contract
 
 Use recognition to test the task's stated intent against evidence. When action semantics must be distinguished, use alternatives supplied by the caller or derive relevant alternatives from the prompt and acceptance criteria. Treat filenames, Clip names, candidate order, IDs, and saliency as provenance or navigation data, not semantic evidence.

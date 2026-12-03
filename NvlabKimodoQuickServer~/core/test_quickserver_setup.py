@@ -51,6 +51,8 @@ class QuickServerSetupTests(unittest.TestCase):
             self.assertEqual(install_args[install_args.index("--python") + 1], str(paths.venv_python))
             self.assertIn("--no-deps", install_args)
             self.assertNotIn("-r", install_args)
+            self.assertIn("joblib==1.6.0", install_args)
+            self.assertIn("threadpoolctl==3.8.0", install_args)
             self.assertEqual(run_logged.call_args_list[1].args[0][-2], "--editable")
 
     def test_macos_arm64_uses_checked_in_motion_correction_wheel(self):

@@ -1629,7 +1629,13 @@ def _loop_clip_constraints(output: dict, model: Any, plan: dict[str, Any], attac
     core_count = int(plan.get("output_frame_count") or motion.num_frames - source_start)
     requested_window = int(loop.get("window_frames", 1))
     requested_samples = int(loop.get("sample_count", 2))
-    max_window = max(1, core_count * (requested_samples - 1) // requested_samples)
+    # A single uniform sample still represents a complete window: it is the
+    # semantic seam anchor, so it must land on the terminal frame rather than
+    # shrinking the requested window to one frame.  With two or more samples
+    # the shared seam frame accounts for one endpoint, preserving the existing
+    # overlap budget.
+    sample_span = max(1, requested_samples - 1)
+    max_window = max(1, core_count * sample_span // requested_samples)
     window_count = min(requested_window, max_window, motion.num_frames - source_start)
     if window_count < requested_window:
         message = f"Loop window reduced from {requested_window} to {window_count} model frames for {core_count} output frames and {requested_samples} samples."
@@ -1641,8 +1647,16 @@ def _loop_clip_constraints(output: dict, model: Any, plan: dict[str, Any], attac
         return [], 0
     destination_start = source_start + core_count - 1
     root_index = next((index for index, parent in enumerate(motion.joint_parents) if int(parent) < 0), 0)
-    offsets = (np.asarray([window_count - 1]) if sample_count == 1 else
-               np.rint(np.linspace(0, window_count - 1, sample_count)).astype(np.int64))
+    # Loop uses the terminal frame as its single-point seam anchor.  For two
+    # or more samples the uniform set spans the complete window, including
+    # both frame 0 and frame ``window_count - 1``.  Keeping the one-sample
+    # rule explicit avoids accidentally treating the first frame as a loop
+    # tail constraint when there is no second sample to cover the tail.
+    offsets = _uniform_window_sample_indices(
+        window_count,
+        sample_count,
+        single_index=window_count - 1,
+    )
     source_indices = source_start + np.arange(window_count)
     source_root = motion.root_positions[source_start]
     destination_root = motion.root_positions[destination_start].copy()
@@ -1715,6 +1729,29 @@ def _loop_clip_constraints(output: dict, model: Any, plan: dict[str, Any], attac
             "target_frame_indices": list(range(start, start + window_count)),
         })
     return result, window_count - 1
+
+
+def _uniform_window_sample_indices(
+    window_count: int,
+    sample_count: int,
+    *,
+    single_index: int,
+) -> np.ndarray:
+    """Return distinct uniform offsets for a finite constraint window.
+
+    A window with at least two uniform samples includes both endpoints.  A
+    single sample cannot cover both ends, so callers provide the semantic
+    anchor appropriate to their window (Loop uses the terminal seam frame;
+    other windows may use their incoming or outgoing boundary).
+    """
+    if window_count < 1:
+        raise ValueError("window_count must be positive")
+    if sample_count < 1:
+        raise ValueError("sample_count must be positive")
+    count = min(int(sample_count), int(window_count))
+    if count == 1:
+        return np.asarray([int(np.clip(single_index, 0, window_count - 1))], dtype=np.int64)
+    return np.rint(np.linspace(0, window_count - 1, count)).astype(np.int64)
 
 
 def _output_root2d_constraint(output: dict, frame_start: int = 0, frame_count: int | None = None) -> dict | None:

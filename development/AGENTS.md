@@ -14,13 +14,13 @@ These rules apply to repository maintenance. Animation task execution is defined
 
 ## Documentation ownership
 
-- `../README.md` / `../README.zh-CN.md`: human-facing package entry and installation overview.
+- `../archive/docs/root/README.md` / `../archive/docs/root/README.zh-CN.md`: human-facing package entry and installation overview.
 - `../SKILL.md`: purpose, installation, and documentation navigation.
 - `../tools/common.md`: scope, task routing, tool coordination, the active reusable animation loop, shared command/evidence contract, and recognition/comparison rules. Superseded execution guides are retained under `../archive/` and are not active instructions.
 - `../Command/help.json`: generated command and parameter schema; keep it aligned with the dispatcher.
-- `DEVELOPMENT.md`: temporary development snapshot, not an execution contract.
-- `README.md`: development and handoff navigation page.
-- `plan.md`: documentation and compatibility maintenance plan.
+- `../archive/docs/development/DEVELOPMENT.md`: temporary development snapshot, not an execution contract.
+- `../archive/docs/development/README.md`: development and handoff navigation page.
+- `../archive/docs/development/plan.md`: documentation and compatibility maintenance plan.
 
 ## Maintenance checks
 

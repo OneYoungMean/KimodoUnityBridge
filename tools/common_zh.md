@@ -7,7 +7,7 @@ description: 可复用 Kimodo 动画任务的共享执行、证据、识别、�
 
 [English](common.md)
 
-本文是 [common.md](common.md) 的中文版本，是根目录 Skill 当前使用的共享执行约定。它以一个循环替代原来的四阶段手册，并保留历史识别与比较流程中有用的证据规则。在同一动画任务中，Kimodo 命令和 Unity／项目 API 是地位相同的实现路径。
+本文是根 Skill 的跨任务执行契约，规定路径选择、证据收集、Kimodo 命令或 Unity API 执行、验收、修订和报告。涉及 `animation.generate` 时，在本文之后阅读[动画生成流程指南](Kimodo_animation_generate_AI_guide_zh.md)。生成指南负责生成专用的提示词、目标字段、源 Clip 关系、关键帧修订和生成示例。
 
 ## 范围与任务分流
 
@@ -32,7 +32,7 @@ string schema = KimodoUnityBridge.Command.command_dispatcher.GetCommandDefinitio
 string result = KimodoUnityBridge.Api.Animation.Generate(argumentsJson);
 ```
 
-选择工具前，先规划在 Unity 中最终可见的完整结果。Kimodo 命令、Unity Editor API、Timeline API、AnimationClip／AnimationCurve API、运行时 API 和项目本地工具，都是同一执行循环中的平等路径。用户明确指定命令或工具路径时，按该路径实际调用；用户未指定时，选择能直接产出目标结果的路径。实时 schema 可用时优先读取；连接的 Editor 不可用时，以仓库 `help.json` 为起点，并根据调用返回的结构化错误调整。使用协议中的命令名，不使用内部 C# 处理函数名。通过 Unity CLI 操作时，在已连接的 Editor 中执行 dispatcher。命令帧率为 60 FPS；每个字段应按文档规定，使用 Clip 相对帧或 Timeline 全局帧作为基准。为每个子任务记录 `子任务 → 实现路径 → 产物 → 验收检查`。如果某项操作更适合使用被允许的 Unity 或项目 API 表达，就直接使用该 API，并记录所用路径。
+选择工具前，先规划在 Unity 中最终可见的完整结果。Kimodo 命令、Unity Editor API、Timeline API、AnimationClip／AnimationCurve API、运行时 API 和项目本地工具，都是同一执行循环中的平等路径。用户明确指定命令或工具路径时，按该路径实际调用；用户未指定时，选择能直接产出目标结果的路径。实时 schema 可用时优先读取；连接的 Editor 不可用时，以仓库 `help.json` 为起点，并根据调用返回的结构化错误调整。使用协议中的命令名，不使用内部 C# 处理函数名。Unity 命令行调用必须通过 PowerShell 执行，并在已连接的 Editor 中执行 dispatcher。命令帧率为 60 FPS；每个字段应按文档规定，使用 Clip 相对帧或 Timeline 全局帧作为基准。为每个子任务记录 `子任务 → 实现路径 → 产物 → 验收检查`。如果某项操作更适合使用被允许的 Unity 或项目 API 表达，就直接使用该 API，并记录所用路径。
 
 [`Command/help.json`](../Command/help.json) 是仓库中的命令参考；实时 schema 可用时，应与之对照。
 
@@ -46,7 +46,7 @@ string result = KimodoUnityBridge.Api.Animation.Generate(argumentsJson);
 
 - 公开命令中的位置和目标（`root`、`effector` 和 `pose.set`）均使用 Unity 世界空间。
 - 按实时 input schema 构造 Root2D、Effector 和 FullBody 点约束。`root.rotation` 和 `effector.*.rotation` 使用度数制欧拉角 `[x,y,z]`；省略的 Transform 通道保留采样值。schema 和结构化命令错误会说明无效 Transform、缺少 root 上下文及重复帧。
-- `animation.analysis.root_trajectory` 返回世界空间数据。被分析的 Clip 从第 0 帧开始，因此其轨迹零点就是该命令使用的世界空间参考点。当 `animation.generate` 使用其 `root_path` 时，生成流程会基于目标角色在世界空间中的根位置和水平朝向，对该世界空间路径做一次解析。
+- `animation.analysis.root_trajectory` 返回世界空间数据。被分析的 Clip 从第 0 帧开始，因此其轨迹零点就是该命令使用的世界空间参考点。
 - 关节局部旋转和相机专用字段继续使用各自文档规定的空间；世界空间规则适用于位置和目标字段。
 
 任务开始时，维护一份简洁的循环状态：
@@ -107,53 +107,17 @@ schema 中存在某接口，说明接口可用；再通过验收检查确认产�
 
 ## 从意图到标准的循环
 
-只执行所选路径需要的工作；检查／比较任务不生成动画，也不编辑源动画：
+只执行所选路径需要的工作。检查和比较任务不生成动画，也不编辑源动画：
 
-1. 从当前场景解析参与的角色和对象。明确可见结果、动作顺序、接触点、时长和结束状态。说明假设。
+1. 从当前场景解析参与的角色和对象。明确可见结果、动作顺序、接触点、时长和结束状态，并说明假设。
 2. 识别可独立检验的动作节拍；局部修订或续接确实需要独立处理时，再拆成多个 Clip。记录角色 Clip、道具运动和 Timeline 绑定之间的依赖关系。
-3. 选择相关标准，区分必要约束和质量偏好。标准可以涉及语义、空间、时间、接触、结构、视觉或播放。说明可观察的检查方法和适用容差，并依据各项证据分别判断。
-4. 收集所需的最少证据：`session.context`、`pose.get`、`pose.analysis`、已有 Clip 的分析结果，或已确认的对象 Transform。当点约束预览有助于评估目标姿势时，将同一组约束传给 `pose.analysis`，查看图像、关节世界位置、目标距离和警告。设置 `combine=true` 可在一张 SceneView 图中以不透明姿势叠加显示多个预览。`pose.analysis` 与 `animation.analysis` 共用 `camera`；未显式传参时，SceneView 光照、天空盒、Gizmos 和网格沿用当前设置。若需测量生成后的姿势，使用 `pose.get` 从完成的 Clip 采样，再进行分析。
-5. 当任务需要动作专用的起始 Pose 或 Clip 续接时，用 `pose.get` 解析合适来源并使用返回的 `{track,index}`。如果确实需要动作专用 Pose 且当前没有合适来源，选取或生成一段初始 Clip，物化目标帧，再通过 `pose.analysis` 检查。无需显式动作 Pose 时，可使用命令 schema 所述的 Avatar rest pose 初始化。
-6. 需要生成时，根据用户明确要求和已确认的场景证据，构造简短的语义提示词和受支持的结构化约束。将用户明确给出的根位置、朝向、路径、Pose、手／脚目标、循环、时长、续接和根运动要求映射到受支持的 Kimodo 字段；使用已确认的证据补充未说明的细节，其余可选字段沿用 schema 默认值。`enable_root_motion` 默认开启；只有在生成的 Humanoid Clip 需要将水平根位移 Bake Into Pose（Lock Root）时才设为 `false`。该开关不改变现有的旋转或 Y 轴烘焙设置。对象曲线、Timeline 轨道、绑定及其他资产编辑使用适合的 Unity 或项目 API。检查 `pose.get` 结果并使用其返回引用作为续接来源。按依赖顺序生成 Clip，后续 Clip 使用已评估的前序结束状态。报告约束使用了显式 Pose，还是命令默认的 Avatar rest pose 初始化。
-7. 只有确有需要时才生成或编辑候选，轮询异步请求，并保留 ID 和提交的设置。API 产物没有 Kimodo ID 时，保留实际资产／轨道引用。检查路径以现有产物为评估对象。
-8. 先评估相关硬性要求，再按需检查结构、场景交互和播放／质量标准。使用 `animation.analysis` 评估 Humanoid Clip；使用求值后的场景测量和适当 API 检查道具／Timeline。作出视觉结论前，先打开返回图像。接受某项标准前，核对下文规定的证据与产物对应关系。
-9. 存在多个候选或用户要求比较时，采用相同条件逐项判断标准。
-10. 证据表明某项标准失败时，针对相关输入创建派生候选。证据不完整时，调用对应测量或报告 `unknown`。
-11. 应用下文的停止与交接规则。根据新证据或变化后的输入提交有明确目标的修订请求。
-
-## 基于关键帧的生成与修订
-
-### 可复用技巧：先生成整段动作，再挑选中间姿势精修
-
-当动作由起始 Pose、结束 Pose、根位移／距离和简短语义提示词定义时，先只用首尾约束和轨迹要求生成完整动作。Clip 完成后运行 `animation.analysis`，查看返回的关键姿势和阶段变化，再用 `pose.get` 物化少量有用的中间帧。只有当这些中间 Pose 能针对具体步态阶段、接触、漂移或结束状态问题时，才将其用于定向派生生成或局部曲线编辑。保留原候选，并用相同标准和采样设置比较。不要把每个分析关键帧都变成硬约束：固定过多中间 Pose 会压缩模型的插值空间，使动作变僵。需要精确道具接触时，在此流程之后使用确定性的 IK 或烘焙曲线；中间 Pose 精修更适合改善全身过渡的自然度。
-
-对于依赖关键帧级动作的任务：
-
-1. 先检查现有 Clip 和分析结果。缺少可用关键帧数据时，根据任务已明确的语义 Prompt 和受支持的约束生成初始候选，再取得完整 `animation.analysis` 结果。仅在 `generation.get` 的 `post_analysis` 成功完成且包含完整可用关键帧数据时复用；该字段缺失、失败或不完整时，对已完成的 Clip 调用 `animation.analysis`。
-2. 将分析返回的关键帧用于观察和选帧。使用 `pose.get` 与分析证据检查相关帧，再通过 Unity `AnimationClip`／`AnimationCurve` API 或其他已验证的项目 API 定位并编辑实际曲线关键帧。保留原 Clip，并创建派生候选。
-3. 只修订与已声明的动作、阶段、轨迹、接触或结束状态标准冲突，或有证据表明确属冗余的关键帧。保留维持预期阶段变化、接触和过渡所需的关键帧。记录改动的帧／曲线，以及每项改动所依据的证据。
-4. 每次生成或编辑关键帧后，都使用相同标准和可比的分析设置评估候选，并与紧邻的上一个候选及当前最佳候选比较。保留满足硬性要求的最佳候选。如果新候选未按已声明的目标标准优于紧邻的上一个候选，则拒绝该分支、保留当前最佳候选，并停止这轮修订。
-
-## Clip 过渡约束
-
-每个相邻动画 Clip 过渡，都使用 `animation.generate` 的 `in_source_clip` 和／或 `out_source_clip` 顶层字段显式表达，并指定已完成的源 Clip。检查生成结果中的 `inout_sampling`，并评估组装后 Timeline 的衔接处。
-
-过渡时间很短时，增加 Outside 的 `window_frames`；有帮助时也增加 `sample_count`，以提供更宽的边界上下文。窗口受源 Clip 可用帧数限制，采样数必须对应不同的模型帧。Outside 会先补入上下文再裁切，并保持请求的输出时长。独立的 `inside` 约束使用原始 AnimationClip 与生成结果重叠范围内的身体姿势；`post_apply` 使用生成轨迹的根 XZ 和 Yaw，同时保留原动画的高度、Pitch/Roll 与身体姿势。根据可用源帧范围和返回的 `inout_sampling` 判断过渡上下文是否足够。
-
-`animation.generate` 的 `inout` 还会在目标 Timeline 的生成 Clip 前后放置源窗口证据 Clip（存在兼容源资产时）。具体位置记录在 `inout_sampling.evidence_clips`；完整 In/Out 上下文区间会先预留，并检查是否与轨道中已有 Clip 冲突。评估衔接时要把生成 Clip 和这些证据 Clip 一起检查。
-
-## 源 Clip 兼容性与重定向
-
-`inout`、`inside` 和 ARDY Timeline history 在采样前会检查源骨架。模型内的 Generic 人形 Clip 可以自动生成并缓存缺失的 Humanoid Avatar，再转换到绑定角色或模型 profile；源模型导入设置与原 Clip 均保留。命令使用的转换副本会持久保存，history 采样临时替换兼容 Clip 后恢复 Timeline。独立的骨骼 `.anim` 需要与指定角色的骨骼路径匹配；不匹配时应提供原模型中的 Clip，或使用原始角色。无法确定源骨架时返回错误，避免将静止姿势当作动作参考。Humanoid 肌肉动画使用 Unity 已有的重定向能力。
-
-## 生成输出模式
-
-`animation.generate` 使用扁平 UI 字段：`duration_seconds`、`locomotion_mode`、可选速度／距离与路径角度、顶层目标数组和顶层源 Clip 字段。`output_mode` 默认是 `auto`，根据绑定角色 Animator 及可用 Avatar／骨架信息选择输出表示。`genrate_raw` 仅用于重放 `generation.get(include_request_json=true)` 返回的完整后端请求；如果请求带有 KMB 附件清单，将返回的 `backend_request_attachments_base64` 原样作为 `attachments_base64` 传入。
-
-## Prompt 表述
-
-Kimodo 提示词必须是一句不含逗号的简短自然语言句子。将动作、阶段、路径/方向、速度、身体状态、对象/接触和预期结束状态组织进这句话；其他约束写入受支持的结构化字段。数据集式标签常用 `walk_ff_225_stop`、`jog_arc_cw_loop`、`two_hands_walk_ff_start` 这样的 token。
-
+3. 选择相关标准，区分必要约束和质量偏好，并说明可观察的检查方法和适用容差。
+4. 收集所需的最少证据，例如 `session.context`、`pose.get`、`pose.analysis`、已有 Clip 分析结果或已确认的对象 Transform。
+5. 选择实现路径并记录能力依据。生成专用字段按照[动画生成流程指南](Kimodo_animation_generate_AI_guide_zh.md)构造。
+6. 只有引用和标准明确后才执行。保留 ID、资产路径、Timeline 绑定和提交的设置。对象曲线、Timeline 轨道、绑定及其他资产编辑使用适合的 Unity 或项目 API。
+7. 先评估硬性要求，再按需检查结构、场景交互和播放或质量标准。作出视觉结论前，先打开返回图像。
+8. 证据表明标准失败时，针对相关输入创建派生候选。证据不完整时，调用对应测量或报告 `unknown`。
+9. 应用下文的停止与交接规则。只有新证据或变化后的输入赋予修订明确目的时才提交修订请求。
 ## 识别约定
 
 识别用于根据证据检验任务意图。需要区分动作语义时，使用调用方给出的备选项；未提供时，根据 Prompt 和验收标准构造相关备选项。文件名、Clip 名称、候选顺序和 ID 用于来源定位，视觉显著程度用于图像观察，不作为动作语义依据。
