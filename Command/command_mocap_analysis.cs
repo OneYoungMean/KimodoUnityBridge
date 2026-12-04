@@ -70,10 +70,14 @@ namespace KimodoUnityBridge.Command
                     TrimTerminalTasksLocked(MocapAnalysisTasks, MaxRememberedJobs, "completed", "failed");
                 }
 
-                EditorApplication.delayCall += () =>
-                {
-                    _ = RunMocapAnalysisTaskAsync(requestId, isVideo ? "video" : "picture", mediaPath, person, target.CharacterRef, session.Id, enableCamera, simulateFreeVramGb, mainCamera);
-                };
+                // Force the dispatcher type to initialize on the editor thread
+                // before the worker continuation can enqueue its import.
+                KimodoEditorMainThreadDispatcher.EnsureInitialized();
+                // The command handler already runs on the Editor main thread
+                // (including the Unity CLI adapter). Start the async backend
+                // task immediately so acceptance never waits for a one-shot
+                // delayCall callback that may not be pumped by the host.
+                _ = RunMocapAnalysisTaskAsync(requestId, isVideo ? "video" : "picture", mediaPath, person, target.CharacterRef, session.Id, enableCamera, simulateFreeVramGb, mainCamera);
                 return Ok(new JObject
                 {
                     ["request_id"] = requestId,
@@ -100,6 +104,15 @@ namespace KimodoUnityBridge.Command
             {
                 JObject analysis = await KimodoBridgeService.Shared.AnalyzeMocapAsync(
                     mediaPath, person, enableCamera, simulateFreeVramGb, CancellationToken.None);
+                if (analysis["flowhmr_status"] == null) analysis["flowhmr_status"] = "completed";
+                if (analysis["kmb_status"] == null) analysis["kmb_status"] = "completed";
+                analysis["unity_import_status"] = "pending";
+                UpdateMocapAnalysisTask(
+                    requestId,
+                    "running",
+                    "import_pending",
+                    "FlowHMR finished; waiting for the Editor main thread to import the KMB motion.",
+                    analysis);
                 await RunOnEditorThreadAsync(() =>
                     CompleteFlowHmrTimelineImport(requestId, analysis, characterReference, sessionId, enableCamera, mainCamera));
             }
@@ -112,23 +125,8 @@ namespace KimodoUnityBridge.Command
             }
         }
 
-        private static Task RunOnEditorThreadAsync(Action action)
-        {
-            var completion = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-            EditorApplication.delayCall += () =>
-            {
-                try
-                {
-                    action();
-                    completion.TrySetResult(true);
-                }
-                catch (Exception exception)
-                {
-                    completion.TrySetException(exception);
-                }
-            };
-            return completion.Task;
-        }
+        private static Task RunOnEditorThreadAsync(Action action) =>
+            KimodoEditorMainThreadDispatcher.RunAsync(action);
 
         private static void CompleteFlowHmrTimelineImport(
             string requestId,

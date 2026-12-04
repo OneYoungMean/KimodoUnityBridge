@@ -124,9 +124,9 @@ namespace KimodoUnityBridge.Command
                     new[] { "Use this command when the local QuickServer runtime is unavailable or needs updating." },
                     GetGenerationCommand),
                 AnimationAnalysisCommand => CommandDocumentation(
-                    "Analyze one loaded animation Clip and produce structured motion data with a 20-tile SceneView image.",
+                    "Analyze one loaded animation Clip and produce structured motion data with a 20-tile SceneView image when graphics are available. In -nographics mode, structured analysis still runs and pictures.status is nographic.",
                     new[] { "Select a scene character and one Clip reference; use a loaded name, an Assets/Packages path, an AssetDatabase GUID, or a Unity GlobalObjectId. Use one call per Clip.", "Inspect returned pictures for visual observations and structured fields for measurements." },
-                    new[] { "Returns one structured Clip analysis and one 20-tile pictures object from the synchronous SceneView renderer. Frame positions use absolute Timeline coordinates.", "Phase and foot-contact durations use duration_frames_60; foot contacts expose timeline_frame_60. These frame values use the 60 FPS command/session basis.", "Root trajectory uses duration_frames_60 and sample_span_frames_60 on the 60 FPS command/session basis.", "Accepts the same camera object as pose.analysis. Unspecified camera settings retain their current values." },
+                    new[] { "Returns one structured Clip analysis and one pictures object. Image capture uses the SceneView when graphics are available; otherwise pictures.status is nographic and structured analysis still completes. Frame positions use absolute Timeline coordinates.", "Phase and foot-contact durations use duration_frames_60; foot contacts expose timeline_frame_60. These frame values use the 60 FPS command/session basis.", "Root trajectory uses duration_frames_60 and sample_span_frames_60 on the 60 FPS command/session basis.", "Accepts the same camera object as pose.analysis. Unspecified camera settings retain their current values." },
                     new[] { "An external Clip asset is added to the character's Kimodo Timeline for analysis; the original asset remains unchanged." },
                     new[] { "Use temporal analysis fields for continuity, velocity, foot contact, and other time-based properties." },
                     SessionContextCommand, PoseGetCommand, PoseAnalysisCommand),
@@ -145,11 +145,11 @@ namespace KimodoUnityBridge.Command
                     new[] { "Provide one or more supported settings; root_motion_enabled is the inverse of keep_original_position_xz." },
                     ClipInspectCommand),
                 PoseAnalysisCommand => CommandDocumentation(
-                    "Preview point constraints for one scene character when pose inspection is useful; capture sampled Humanoid poses and measure world-space joints and effector target distances.",
+                    "Preview point constraints for one scene character when pose inspection is useful; capture sampled Humanoid poses when graphics are available and measure world-space joints and effector target distances.",
                     new[] { "Pass the same point constraints array that will be sent to animation.generate when previewing those constraints. Every entry is previewed in isolation by default; combine=true renders all opaque pose previews together.", "Use transforms when additional scene objects should be framed with each pose." },
-                    new[] { "Returns one image per constraint by default, or one shared image with per-constraint measured joint positions when combine=true.", "Effector target distances use a 0.05 m default tolerance; the call is synchronous and returns no request_id.", "SceneView lighting, skybox, gizmos, and grid keep their current state unless explicitly set." },
+                    new[] { "Returns one image per constraint by default, or one shared image with per-constraint measured joint positions when combine=true. In -nographics mode, image_status is nographic and structured measurements are still returned.", "Effector target distances use a 0.05 m default tolerance; the call is synchronous and returns no request_id.", "SceneView lighting, skybox, gizmos, and grid keep their current state unless explicitly set." },
                     new[] { "SceneView camera position, projection and settings remain available for inspection. Renderer visibility is restored after capture." },
-                    new[] { "Requires a valid Humanoid character. If no Scene View is active, the command opens one before capture. This command previews point constraints; use animation.generate for inout and root_path constraints." },
+                    new[] { "Requires a valid Humanoid character. If no Scene View is active, the command opens one before capture when graphics are available. This command previews point constraints; use animation.generate for inout and root_path constraints." },
                     PoseGetCommand, AnimationAnalysisCommand, GenerateAnimationCommand),
                 RetargetAnimationCommand => CommandDocumentation(
                     "Retarget one loaded source Clip to another character in the current scene context.",
@@ -161,9 +161,9 @@ namespace KimodoUnityBridge.Command
                 GenerateAnimationCommand => CommandDocumentation(
                     "Submit one flat UI-oriented animation generation request for a character in the current scene context.",
                     new[] { "Provide character, prompt, duration_seconds, and locomotion_mode. Use top-level pose_targets, root_targets, and effector_targets for hard targets.", "Travel requires exactly one of speed_mps or distance_m and both path angle fields; generation derives the missing distance when speed is supplied.", "Use in_source_clip/out_source_clip/inside_source_clip for source Clip context, or the corresponding *_source_state object for an AnimatorController State whose Motion is an AnimationClip (BlendTrees require motion_path).", "Use wait_seconds for cooperative Editor waiting; raw backend replay is provided by genrate_raw." },
-                    new[] { "The accepted response contains request_id, status, preflight check results, and warnings. Command generation blocks root speed above 7 m/s or root acceleration above 10 m/s² because the model may otherwise change the requested timing. UI generation keeps these values as non-blocking diagnostics. Use the returned preflight diagnostics to assess pose/effector constraints; use pose.analysis when measured sampled joint positions are needed.", "On completion, generation.get returns Clip metadata, asset path, animation_id, generation diagnostics, and post_analysis.analysis_path when analysis is enabled. Set analyze=false to omit the post-generation analysis pass." },
+                    new[] { "The accepted response contains request_id, status, preflight check results, and warnings. Command generation blocks root speed above 7 m/s or root acceleration above 10 m/s² because the model may otherwise change the requested timing. UI generation keeps these values as non-blocking diagnostics. Use the returned preflight diagnostics to assess pose/effector constraints; use pose.analysis when measured sampled joint positions are needed.", "On completion, generation.get returns Clip metadata, asset path, animation_id, generation diagnostics, and post_analysis.analysis_path when analysis is enabled. In -nographics mode, the default post-analysis still returns structured measurements and marks skipped images as nographic. Set analyze=false to omit the post-generation analysis pass." },
                     new[] { "A completed result is appended as a Timeline Clip; existing completed Clips are retained." },
-                    new[] { "Map explicit path and direction requirements to supported trajectory fields; use confirmed scene/analysis evidence to resolve details the prompt leaves unspecified. Leave other optional fields at their schema defaults.", "analyze controls the full post-generation animation.analysis pass and defaults to true.", "Command checks validate supported request boundaries. Evaluate semantic and artistic quality with the task's acceptance criteria and analysis evidence." },
+                    new[] { "Map explicit path and direction requirements to supported trajectory fields; use confirmed scene/analysis evidence to resolve details the prompt leaves unspecified. Leave other optional fields at their schema defaults.", "analyze controls the post-generation structured analysis pass and defaults to true. With -nographics, screenshots are skipped while structured measurements remain available.", "Command checks validate supported request boundaries. Evaluate semantic and artistic quality with the task's acceptance criteria and analysis evidence." },
                     SessionContextCommand, PoseGetCommand, GetGenerationCommand, CancelGenerationCommand, AnimationAnalysisCommand, GenerateRawCommand),
                 GenerateRawCommand => CommandDocumentation(
                     "Replay a captured backend generation request without mixing it with the public generation fields.",
@@ -300,7 +300,7 @@ namespace KimodoUnityBridge.Command
                 PoseFromMediaCommand => new[] { "request_id", "status" },
                 AnimationAnalysisCommand => new[] { "analysis_schema_version", "clip", "pictures" },
                 ClipInspectCommand or ClipSettingsSetCommand => new[] { "clip", "path", "duration_seconds", "clip_frame_rate", "loop_time", "keep_original_position_xz", "keep_original_position_y", "keep_original_orientation", "root_motion_enabled", "root_motion_curves", "root_displacement_xz_m", "root_displacement_xz", "derived_speed_mps", "rig_type", "curve_count", "consumers" },
-                PoseAnalysisCommand => new[] { "image_path", "width", "height", "combine", "constraints" },
+                PoseAnalysisCommand => new[] { "image_status", "image_path", "width", "height", "combine", "constraints" },
                 RetargetAnimationCommand => new[] { "retargeted", "source_character", "character", "animation" },
                 GenerateAnimationCommand or GenerateRawCommand => new[] { "request_id", "status", "check", "warnings", "wait_seconds", "duration_seconds", "duration_frames_60", "locomotion" },
                 PoseGetCommand => new[] { "pose", "source", "character_root", "data" },
@@ -366,6 +366,8 @@ namespace KimodoUnityBridge.Command
                     return new JObject { ["type"] = "boolean" };
                 case "eta_seconds": case "progress_rate": case "waited_seconds": case "poll_after_seconds":
                     return NullableSchema(new JObject { ["type"] = "number" });
+                case "image_status":
+                    return new JObject { ["type"] = "string", ["enum"] = new JArray("captured", "nographic") };
                 case "human_detection_count": case "human_detection_track_id":
                     return NullableSchema(new JObject { ["type"] = "integer" });
                 case "wait_seconds":
@@ -481,8 +483,10 @@ namespace KimodoUnityBridge.Command
                 case "pictures":
                 {
                     JObject schema = ObjectSchema(
-                        "aspect", "tile_count", "render_version", "image_path", "width", "height",
+                        "status", "message", "aspect", "tile_count", "render_version", "image_path", "width", "height",
                         "images", "title", "screenshot_generated_at", "header_height");
+                    schema["properties"]["status"] = new JObject { ["type"] = "string", ["enum"] = new JArray("captured", "nographic") };
+                    schema["properties"]["message"] = new JObject { ["type"] = "string" };
                     schema["properties"]["title"] = new JObject { ["type"] = "string" };
                     schema["properties"]["screenshot_generated_at"] = new JObject { ["type"] = "string", ["format"] = "date-time" };
                     schema["properties"]["header_height"] = new JObject { ["type"] = "integer" };
@@ -543,8 +547,9 @@ namespace KimodoUnityBridge.Command
                 }
                 case "constraints" when command == PoseAnalysisCommand:
                 {
-                    JObject schema = ArraySchema("object", "index", "frame", "source", "transforms", "pose_analysis", "image_path", "width", "height");
+                    JObject schema = ArraySchema("object", "index", "frame", "source", "transforms", "pose_analysis", "image_status", "image_path", "width", "height");
                     schema["items"]["properties"]["frame"] = new JObject { ["type"] = "integer" };
+                    schema["items"]["properties"]["image_status"] = new JObject { ["type"] = "string", ["enum"] = new JArray("captured", "nographic") };
                     schema["items"]["properties"]["transforms"] = ArraySchema("object", "path", "world_position");
                     schema["items"]["properties"]["pose_analysis"] = ObjectSchema("overall", "joints");
                     schema["items"]["properties"]["source"] = ObjectSchema("type", "character", "frame", "constraint");

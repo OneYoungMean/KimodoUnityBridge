@@ -42,7 +42,7 @@ Kimodo 只有一套公开命令 API：由实时 dispatcher schema 定义的 JSON
 | 层 | 调用方式 | 作用 |
 | --- | --- | --- |
 | 公开命令 API | `command_dispatcher.Invoke(name, json)` 或 `InvokeAsync(name, json)` | 权威的命令名、参数和响应契约。`pose.frommedia` 属于这个命令面。 |
-| Unity CLI 传输层 | `unity command kimodo_command --name <公开命令> --arguments-json <json>` | 在 Editor 主线程将公开命令转发给 dispatcher。项目启用 `com.unity.pipeline` 后才提供此适配器。 |
+| Unity CLI 传输层 | `unity command kimodo_command --name <公开命令> --arguments-json <json>` | 在 Editor 主线程将公开命令转发给 dispatcher。默认用 graphics 启动 Unity 以保留 SceneView 证据；只有明确不需要图像时，才在启动 Unity 时加 `-nographics`。运行中的 Editor 不能按命令切换模式。此模式下 `animation.analysis` 返回 `pictures.status: "nographic"`，`pose.analysis` 返回 `image_status: "nographic"`，结构化测量仍会保留。`-nographics` 只影响 Unity 渲染，不会关闭 QuickServer／Python 对 CUDA 的使用。项目启用 `com.unity.pipeline` 后才提供此适配器。 |
 | Editor 宿主传输层 | Editor 脚本或调用 dispatcher 的已连接工具 | 以另一种方式访问同一公开命令 API，不定义另一套 schema。 |
 | 进程内 `Api.*` facade | Unity 内 C# 方法，例如 `Api.Animation.Generate` 或 `Api.Pose.FromMedia` | 面向进程内调用方的便捷封装，不是命令目录，但复用公开命令契约。 |
 | QuickServer 运行时协议 | Unity Bridge 客户端或本机 `quickserver_cli` 使用 `kimodo-quickserver-tcp` | Unity 到 Python 运行时的内部通信，使用自己的后端协议和 KMB 载荷，不是公开 Kimodo CLI 命令 API。 |

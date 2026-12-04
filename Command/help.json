@@ -649,15 +649,15 @@
     },
     {
       "name": "animation.analysis",
-      "description": "Analyze one scene character's AnimationClip reference and render structured motion measurements with a 20-tile SceneView image. References may be a loaded Clip name, an Assets/Packages path, an AssetDatabase GUID, or a Unity GlobalObjectId. An external Clip is added to that character's Kimodo Timeline for analysis; the source asset remains unchanged.",
+      "description": "Analyze one scene character's AnimationClip reference and return structured motion measurements with a 20-tile SceneView image when graphics are available. In -nographics mode, structured analysis still runs and pictures.status is nographic. References may be a loaded Clip name, an Assets/Packages path, an AssetDatabase GUID, or a Unity GlobalObjectId. An external Clip is added to that character's Kimodo Timeline for analysis; the source asset remains unchanged.",
       "documentation": {
-        "when_to_use": "Analyze one loaded animation Clip and produce structured motion data with a 20-tile SceneView image.",
+        "when_to_use": "Analyze one loaded animation Clip and produce structured motion data with a 20-tile SceneView image when graphics are available. In -nographics mode, structured analysis still runs and pictures.status is nographic.",
         "behavior": [
           "Select a scene character and one Clip reference; use a loaded name, an Assets/Packages path, an AssetDatabase GUID, or a Unity GlobalObjectId. Use one call per Clip.",
           "Inspect returned pictures for visual observations and structured fields for measurements."
         ],
         "result_notes": [
-          "Returns one structured Clip analysis and one 20-tile pictures object from the synchronous SceneView renderer. Frame positions use absolute Timeline coordinates.",
+          "Returns one structured Clip analysis and one pictures object. Image capture uses the SceneView when graphics are available; otherwise pictures.status is nographic and structured analysis still completes. Frame positions use absolute Timeline coordinates.",
           "Phase and foot-contact durations use duration_frames_60; foot contacts expose timeline_frame_60. These frame values use the 60 FPS command/session basis.",
           "Root trajectory uses duration_frames_60 and sample_span_frames_60 on the 60 FPS command/session basis.",
           "Accepts the same camera object as pose.analysis. Unspecified camera settings retain their current values."
@@ -1172,6 +1172,16 @@
           "pictures": {
             "type": "object",
             "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "captured",
+                  "nographic"
+                ]
+              },
+              "message": {
+                "type": "string"
+              },
               "aspect": {
                 "type": "string"
               },
@@ -1625,15 +1635,15 @@
     },
     {
       "name": "pose.analysis",
-      "description": "Preview one or more animation point constraints as Humanoid poses through the real SceneView camera and return measured joint positions.",
+      "description": "Preview one or more animation point constraints as Humanoid poses through the SceneView camera when graphics are available and return measured joint positions.",
       "documentation": {
-        "when_to_use": "Preview point constraints for one scene character when pose inspection is useful; capture sampled Humanoid poses and measure world-space joints and effector target distances.",
+        "when_to_use": "Preview point constraints for one scene character when pose inspection is useful; capture sampled Humanoid poses when graphics are available and measure world-space joints and effector target distances.",
         "behavior": [
           "Pass the same point constraints array that will be sent to animation.generate when previewing those constraints. Every entry is previewed in isolation by default; combine=true renders all opaque pose previews together.",
           "Use transforms when additional scene objects should be framed with each pose."
         ],
         "result_notes": [
-          "Returns one image per constraint by default, or one shared image with per-constraint measured joint positions when combine=true.",
+          "Returns one image per constraint by default, or one shared image with per-constraint measured joint positions when combine=true. In -nographics mode, image_status is nographic and structured measurements are still returned.",
           "Effector target distances use a 0.05 m default tolerance; the call is synchronous and returns no request_id.",
           "SceneView lighting, skybox, gizmos, and grid keep their current state unless explicitly set."
         ],
@@ -1641,7 +1651,7 @@
           "SceneView camera position, projection and settings remain available for inspection. Renderer visibility is restored after capture."
         ],
         "limits": [
-          "Requires a valid Humanoid character. If no Scene View is active, the command opens one before capture. This command previews point constraints; use animation.generate for inout and root_path constraints."
+          "Requires a valid Humanoid character. If no Scene View is active, the command opens one before capture when graphics are available. This command previews point constraints; use animation.generate for inout and root_path constraints."
         ],
         "shared_rule_refs": [
           "scene_references",
@@ -1802,7 +1812,7 @@
             "items": {
               "type": "string"
             },
-            "description": "Scene hierarchy paths to frame and render. Defaults to @pose; use @pose/<relative bone path> for part of the sampled character."
+            "description": "Scene hierarchy paths to frame and render when graphics are available. Defaults to @pose; use @pose/<relative bone path> for part of the sampled character."
           },
           "joints": {
             "type": "array",
@@ -1947,6 +1957,13 @@
             ],
             "additionalProperties": true
           },
+          "image_status": {
+            "type": "string",
+            "enum": [
+              "captured",
+              "nographic"
+            ]
+          },
           "image_path": {
             "type": "string"
           },
@@ -2032,6 +2049,13 @@
                     }
                   },
                   "additionalProperties": true
+                },
+                "image_status": {
+                  "type": "string",
+                  "enum": [
+                    "captured",
+                    "nographic"
+                  ]
                 },
                 "image_path": {
                   "type": "string"
@@ -2126,6 +2150,7 @@
           "Pass an absolute media_path readable by QuickServer and a Timeline character name or object_ref. Supported video formats are MP4, MOV, M4V, AVI, MKV, and WEBM; supported image formats are PNG, JPG, and JPEG; maximum file size is 2 GiB.",
           "The media type is inferred from the extension. A still image produces a one-frame pose; a video produces a full motion sequence.",
           "Set enable_camera=true for video only to run the dynamic VGGT camera path; this requires exactly one enabled scene Camera tagged MainCamera. The default false path uses the lighter static-camera route.",
+          "Set simulate_free_vram_gb when another GPU workload is active to select a conservative VGGT/SAM sampling profile; omit it to use automatic free-VRAM detection.",
           "The command returns status=accepted and a request_id for continued progress tracking through generation.get. FlowHMR automatically selects the tracked performer."
         ],
         "result_notes": [
@@ -2161,6 +2186,10 @@
           "enable_camera": {
             "type": "boolean",
             "description": "For video only, estimate and import the dynamic camera track onto the scene Main Camera. Defaults to false."
+          },
+          "simulate_free_vram_gb": {
+            "type": "number",
+            "description": "Override detected free VRAM for FlowHMR scheduling; use a lower value to select conservative VGGT/SAM sampling when other GPU workloads are active."
           },
           "wait_seconds": {
             "type": "number",
@@ -2412,14 +2441,14 @@
         ],
         "result_notes": [
           "The accepted response contains request_id, status, preflight check results, and warnings. Command generation blocks root speed above 7 m/s or root acceleration above 10 m/s² because the model may otherwise change the requested timing. UI generation keeps these values as non-blocking diagnostics. Use the returned preflight diagnostics to assess pose/effector constraints; use pose.analysis when measured sampled joint positions are needed.",
-          "On completion, generation.get returns Clip metadata, asset path, animation_id, generation diagnostics, and post_analysis.analysis_path when analysis is enabled. Set analyze=false to omit the post-generation analysis pass."
+          "On completion, generation.get returns Clip metadata, asset path, animation_id, generation diagnostics, and post_analysis.analysis_path when analysis is enabled. In -nographics mode, the default post-analysis still returns structured measurements and marks skipped images as nographic. Set analyze=false to omit the post-generation analysis pass."
         ],
         "scene_effects": [
           "A completed result is appended as a Timeline Clip; existing completed Clips are retained."
         ],
         "limits": [
           "Map explicit path and direction requirements to supported trajectory fields; use confirmed scene/analysis evidence to resolve details the prompt leaves unspecified. Leave other optional fields at their schema defaults.",
-          "analyze controls the full post-generation animation.analysis pass and defaults to true.",
+          "analyze controls the post-generation structured analysis pass and defaults to true. With -nographics, screenshots are skipped while structured measurements remain available.",
           "Command checks validate supported request boundaries. Evaluate semantic and artistic quality with the task's acceptance criteria and analysis evidence."
         ],
         "shared_rule_refs": [

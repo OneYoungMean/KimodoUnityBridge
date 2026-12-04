@@ -36,7 +36,7 @@ namespace KimodoUnityBridge.Command
                 throw new InvalidOperationException("constraints must contain at least one point constraint.");
 
             JObject cameraOptions = arguments["camera"] as JObject ?? new JObject();
-            GetOrOpenSceneView();
+            bool canCaptureImages = HasGraphicsDevice(SystemInfo.graphicsDeviceType);
 
             TimelineCharacterRecord character = ResolveSessionCharacterByReference(
                 session, RequiredStringValue(arguments, "character"), addIfMissing: true);
@@ -84,11 +84,12 @@ namespace KimodoUnityBridge.Command
             }
 
             string folder = Path.Combine(Application.dataPath, "KimodoGeneratedClips", "PoseAnalysis");
-            Directory.CreateDirectory(folder);
+            if (canCaptureImages)
+                Directory.CreateDirectory(folder);
 
             if (combine)
             {
-                JObject combined = CaptureCombinedPoseAnalysisEntries(arguments, cameraOptions, entries, folder);
+                JObject combined = CaptureCombinedPoseAnalysisEntries(arguments, cameraOptions, entries, folder, canCaptureImages);
                 combined["ok"] = true;
                 combined["combine"] = true;
                 return Ok(combined);
@@ -97,12 +98,13 @@ namespace KimodoUnityBridge.Command
             var captured = new List<JObject>();
             for (int index = 0; index < entries.Count; index++)
                 captured.Add(CapturePoseAnalysisEntry(arguments, cameraOptions, entries[index].Item1,
-                    entries[index].Item2, entries[index].Item3, folder, index));
+                    entries[index].Item2, entries[index].Item3, folder, index, canCaptureImages));
 
             var response = new JObject
             {
                 ["ok"] = true,
                 ["combine"] = false,
+                ["image_status"] = canCaptureImages ? "captured" : "nographic",
                 ["constraints"] = new JArray(captured)
             };
             return Ok(response);
@@ -116,7 +118,8 @@ namespace KimodoUnityBridge.Command
             KimodoMarkerSampleResult sample,
             JObject sourceResult,
             string folder,
-            int index)
+            int index,
+            bool canCaptureImages)
         {
             using (EvaluatedPosePreview preview = CreatePipelinePosePreview(character, sample))
             {
@@ -130,6 +133,23 @@ namespace KimodoUnityBridge.Command
                     arguments["transforms"] as JArray,
                     character,
                     preview.Root.transform);
+                if (!canCaptureImages)
+                {
+                    return new JObject
+                    {
+                        ["index"] = index,
+                        ["frame"] = sourceResult["frame"]?.DeepClone(),
+                        ["image_status"] = "nographic",
+                        ["source"] = sourceResult,
+                        ["transforms"] = new JArray(transforms.Select(target => new JObject
+                        {
+                            ["path"] = target.Path,
+                            ["world_position"] = PositionJson(target.Transform.position)
+                        })),
+                        ["pose_analysis"] = poseAnalysis,
+                        ["ok"] = true
+                    };
+                }
                 Bounds bounds = CalculatePoseAnalysisBounds(transforms);
 
                 SceneView sceneView = GetOrOpenSceneView();
@@ -164,6 +184,7 @@ namespace KimodoUnityBridge.Command
                     {
                         ["index"] = index,
                         ["frame"] = sourceResult["frame"]?.DeepClone(),
+                        ["image_status"] = "captured",
                         ["image_path"] = "Assets/KimodoGeneratedClips/PoseAnalysis/" + fileName,
                         ["width"] = width,
                         ["height"] = height,
@@ -189,7 +210,8 @@ namespace KimodoUnityBridge.Command
             JObject arguments,
             JObject cameraOptions,
             IReadOnlyList<Tuple<TimelineCharacterRecord, KimodoMarkerSampleResult, JObject>> entries,
-            string folder)
+            string folder,
+            bool canCaptureImages)
         {
             var previews = new List<EvaluatedPosePreview>();
             var targets = new List<PoseAnalysisTarget>();
@@ -210,9 +232,12 @@ namespace KimodoUnityBridge.Command
                     List<PoseAnalysisTarget> poseTargets = ResolvePoseAnalysisTransforms(
                         arguments["transforms"] as JArray, item.Item1, preview.Root.transform);
                     targets.AddRange(poseTargets);
-                    Bounds current = CalculatePoseAnalysisBounds(poseTargets);
-                    if (!hasBounds) { bounds = current; hasBounds = true; }
-                    else bounds.Encapsulate(current);
+                    if (canCaptureImages)
+                    {
+                        Bounds current = CalculatePoseAnalysisBounds(poseTargets);
+                        if (!hasBounds) { bounds = current; hasBounds = true; }
+                        else bounds.Encapsulate(current);
+                    }
 
                     measurements.Add(new JObject
                     {
@@ -228,6 +253,15 @@ namespace KimodoUnityBridge.Command
                     });
                 }
 
+                if (!canCaptureImages)
+                {
+                    return new JObject
+                    {
+                        ["image_status"] = "nographic",
+                        ["message"] = "Unity was started without a graphics device; SceneView image capture was skipped.",
+                        ["constraints"] = measurements
+                    };
+                }
                 if (!hasBounds) throw new InvalidOperationException("constraints must contain at least one entry.");
                 bounds.Expand(Vector3.one * .1f);
                 SceneView sceneView = GetOrOpenSceneView();
@@ -249,6 +283,7 @@ namespace KimodoUnityBridge.Command
                     AssetDatabase.Refresh();
                     return new JObject
                     {
+                        ["image_status"] = "captured",
                         ["image_path"] = "Assets/KimodoGeneratedClips/PoseAnalysis/" + fileName,
                         ["width"] = width,
                         ["height"] = height,

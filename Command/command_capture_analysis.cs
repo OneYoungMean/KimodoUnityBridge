@@ -51,9 +51,29 @@ namespace KimodoUnityBridge.Command
             {
                 throw new InvalidOperationException("Analysis picture rendering accepts exactly one clip.");
             }
+            if (!HasGraphicsDevice(SystemInfo.graphicsDeviceType))
+            {
+                return BuildNographicPictureMetadata();
+            }
             JObject capture = RenderSceneAnalysisCapture(session, subjects[0], requestedResolution, cameraOptions);
-            return (capture["pictures"] as JObject)?.DeepClone() as JObject ?? new JObject();
+            JObject pictures = (capture["pictures"] as JObject)?.DeepClone() as JObject ?? new JObject();
+            pictures["status"] = "captured";
+            return pictures;
         }
+
+        internal static bool HasGraphicsDevice(GraphicsDeviceType deviceType) =>
+            deviceType != GraphicsDeviceType.Null;
+
+        private static JObject BuildNographicPictureMetadata() => new JObject
+        {
+            ["status"] = "nographic",
+            ["message"] = "Unity was started without a graphics device; SceneView image capture was skipped.",
+            ["image_path"] = string.Empty,
+            ["width"] = 0,
+            ["height"] = 0,
+            ["images"] = new JArray(),
+            ["tile_count"] = 0
+        };
 
         private static List<PictureTile> BuildAnalysisTiles(SubjectPictureData subject)
         {

@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Threading.Tasks;
 using KimodoBridge;
 using Newtonsoft.Json.Linq;
 using NUnit.Framework;
@@ -21,6 +22,42 @@ namespace KimodoUnityBridge.Command.Tests
         private const string ModelPath = PackageRoot + "/Editor/Model/Armature.fbx";
         private const string ArcWalkPath = PackageRoot + "/Editor/Tests/Fixtures/arc_walk_left_loop.anim";
         private const int TestAnalysisResolution = 1920;
+
+        [Test]
+        public void NullGraphicsDevice_ReportsNographicCaptureMetadata()
+        {
+            Type contextType = typeof(command_dispatcher).Assembly
+                .GetType("KimodoUnityBridge.Command.command_context");
+            MethodInfo capability = contextType.GetMethod("HasGraphicsDevice", BindingFlags.Static | BindingFlags.NonPublic);
+            MethodInfo metadataBuilder = contextType.GetMethod("BuildNographicPictureMetadata", BindingFlags.Static | BindingFlags.NonPublic);
+
+            Assert.That(capability, Is.Not.Null);
+            Assert.That(metadataBuilder, Is.Not.Null);
+            Assert.That(capability.Invoke(null, new object[] { UnityEngine.Rendering.GraphicsDeviceType.Null }), Is.False);
+            Assert.That(capability.Invoke(null, new object[] { UnityEngine.Rendering.GraphicsDeviceType.Direct3D11 }), Is.True);
+
+            JObject pictures = (JObject)metadataBuilder.Invoke(null, null);
+            Assert.That(pictures.Value<string>("status"), Is.EqualTo("nographic"));
+            Assert.That(pictures.Value<string>("image_path"), Is.Empty);
+            Assert.That(pictures["images"]?.Count(), Is.EqualTo(0));
+        }
+
+        [Test]
+        public void EditorMainThreadDispatcher_PumpsQueuedCallbacksWithoutDelayCall()
+        {
+            Type dispatcherType = typeof(command_dispatcher).Assembly
+                .GetType("KimodoUnityBridge.Command.KimodoEditorMainThreadDispatcher");
+            MethodInfo enqueue = dispatcherType.GetMethod("RunAsync", BindingFlags.Static | BindingFlags.NonPublic);
+            MethodInfo pump = dispatcherType.GetMethod("Pump", BindingFlags.Static | BindingFlags.NonPublic);
+            int callCount = 0;
+            Task completion = (Task)enqueue.Invoke(null, new object[] { (Action)(() => callCount++) });
+
+            Assert.That(completion.IsCompleted, Is.False);
+            pump.Invoke(null, null);
+
+            Assert.That(completion.IsCompleted && !completion.IsFaulted, Is.True);
+            Assert.That(callCount, Is.EqualTo(1));
+        }
 
         [Test]
         public void ForceLineAnalysis_UsesRootLocalAnglesAndReportsPerPhaseBalance()

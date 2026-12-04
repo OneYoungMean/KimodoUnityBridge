@@ -16,6 +16,13 @@ namespace KimodoUnityBridge.Command
             int requestedResolution,
             JObject cameraOptions)
         {
+            if (!HasGraphicsDevice(SystemInfo.graphicsDeviceType))
+            {
+                return new JObject
+                {
+                    ["pictures"] = BuildNographicPictureMetadata()
+                };
+            }
             SceneView sceneView = GetOrOpenSceneView();
 
             cameraOptions = cameraOptions ?? new JObject();

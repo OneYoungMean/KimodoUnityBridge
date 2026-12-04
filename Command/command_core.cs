@@ -136,7 +136,7 @@ namespace KimodoUnityBridge.Command
                         "Start or refresh the project-local QuickServer runtime when generation needs it. Returns a request handle and status for progress tracking.",
                         Properties(WaitSecondsProperty(10.0, allowAboveLimit: true))),
                     CommandDefinition(AnimationAnalysisCommand,
-                        "Analyze one scene character's AnimationClip reference and render structured motion measurements with a 20-tile SceneView image. References may be a loaded Clip name, an Assets/Packages path, an AssetDatabase GUID, or a Unity GlobalObjectId. An external Clip is added to that character's Kimodo Timeline for analysis; the source asset remains unchanged.",
+                        "Analyze one scene character's AnimationClip reference and return structured motion measurements with a 20-tile SceneView image when graphics are available. In -nographics mode, structured analysis still runs and pictures.status is nographic. References may be a loaded Clip name, an Assets/Packages path, an AssetDatabase GUID, or a Unity GlobalObjectId. An external Clip is added to that character's Kimodo Timeline for analysis; the source asset remains unchanged.",
                         Properties(
                             RequiredAnalysisClips(),
                             new PropertyDefinition("resolution", new JObject
@@ -169,7 +169,7 @@ namespace KimodoUnityBridge.Command
                                 ["minProperties"] = 1
                             }, true))),
                     CommandDefinition(PoseAnalysisCommand,
-                        "Preview one or more animation point constraints as Humanoid poses through the real SceneView camera and return measured joint positions.",
+                        "Preview one or more animation point constraints as Humanoid poses through the SceneView camera when graphics are available and return measured joint positions.",
                         PoseAnalysisInputSchema(
                             Required("character", "string", "Scene character that will receive the constraints in animation.generate."),
                             new PropertyDefinition("pose_targets", new JObject { ["type"] = "array", ["items"] = AnimationPoseTargetSchema() }, false),
@@ -185,7 +185,7 @@ namespace KimodoUnityBridge.Command
                             {
                                 ["type"] = "array", ["minItems"] = 1,
                                 ["items"] = new JObject { ["type"] = "string" },
-                                ["description"] = "Scene hierarchy paths to frame and render. Defaults to @pose; use @pose/<relative bone path> for part of the sampled character."
+                                ["description"] = "Scene hierarchy paths to frame and render when graphics are available. Defaults to @pose; use @pose/<relative bone path> for part of the sampled character."
                             }, false),
                             new PropertyDefinition("joints", new JObject
                             {
@@ -531,6 +531,7 @@ namespace KimodoUnityBridge.Command
                     {
                         "Commands resolve scene references from the active scene and asset references from project assets.",
                         "Pass returned scene object references to later commands. Async submissions return request_id for progress and results through generation.get.",
+                        "Keep the Unity Editor graphics device enabled by default for CLI work. Start Unity with -nographics only when the task does not need SceneView images; kimodo_command cannot switch the running Editor's graphics mode. -nographics disables Unity rendering only and does not force QuickServer or Python models to run without CUDA.",
                         "Installation and generation use accepted, running, completed, and failed states. Mocap analysis can also finish as completed_with_detection_failure when Timeline import succeeds but human_detection has no hits.",
                         "Generation acceptance includes a request handle, preflight diagnostics, and warnings; completion includes Clip metadata and asset path. include_request_json returns the submitted payload."
                     },
@@ -542,15 +543,15 @@ namespace KimodoUnityBridge.Command
                         Route("reinstall the local server", InstallServerCommand, "then " + GetGenerationCommand),
                         Route("generate motion", GenerateAnimationCommand, "then " + GetGenerationCommand),
                         Route("convert a video or image to FlowHMR SMPL-H motion", PoseFromMediaCommand, "then " + GetGenerationCommand),
-                        Route("analyze and render motion", AnimationAnalysisCommand, "returns one composite picture and self-describing tiles"),
-                        Route("capture and measure a sampled Humanoid pose", PoseAnalysisCommand, "returns a SceneView image and world-space joint measurements"),
+                        Route("analyze motion", AnimationAnalysisCommand, "returns structured measurements; pictures.status is nographic when Unity has no graphics device"),
+                        Route("capture and measure a sampled Humanoid pose", PoseAnalysisCommand, "returns world-space joint measurements; image_status is nographic when Unity has no graphics device"),
                         Route("materialize or edit a pose", PoseGetCommand, "then pose.set"),
                         Route("obtain a reusable root trajectory", AnimationAnalysisCommand, "then reference root_trajectory.path from a generation root_path constraint"),
                     },
                     ["handles"] = new JObject
                     {
                         ["request_id"] = "Returned by server.install, animation.generate, or pose.frommedia. Pass it to generation.get; generation.cancel accepts animation generation request ids.",
-                        ["pictures.image_path"] = "Read the composite PNG returned by animation.analysis.",
+                        ["pictures.image_path"] = "Read the composite PNG when pictures.status is captured; when it is nographic, structured analysis is available but no image was rendered.",
                         ["pose"] = "A {track,index} reference returned by pose.get or a pose editing command.",
                         ["clip.asset_path"] = "A project-relative generated animation asset path returned after generation completes."
                     },
@@ -735,6 +736,11 @@ namespace KimodoUnityBridge.Command
                 }
                 if (requestValue.StartsWith("mocap:", StringComparison.OrdinalIgnoreCase))
                 {
+                    // A completed FlowHMR task may have queued its Timeline
+                    // import from a worker continuation. Pump that queue while
+                    // servicing a status request so import cannot remain stuck
+                    // merely because the host did not repaint the Editor.
+                    KimodoEditorMainThreadDispatcher.Pump();
                     return Ok(GetMocapAnalysisTask(requestValue));
                 }
                 TimelineSessionRecord session = RequireCurrentTimelineSession();
