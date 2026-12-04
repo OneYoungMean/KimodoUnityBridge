@@ -38,13 +38,15 @@ namespace KimodoBridge.Editor
                 return;
             }
 
+            bool isPlaying = EditorApplication.isPlaying;
             foreach (GameObject root in scene.GetRootGameObjects())
             {
                 KimodoAutoOpenDirectorTimeline[] openers =
                     root.GetComponentsInChildren<KimodoAutoOpenDirectorTimeline>(true);
                 foreach (KimodoAutoOpenDirectorTimeline opener in openers)
                 {
-                    PlayableDirector director = opener != null && opener.isActiveAndEnabled
+                    PlayableDirector director = opener != null && opener.ShouldRunAutoOpenLogic &&
+                        !(isPlaying && opener.DisableOnPlaying)
                         ? opener.Director
                         : null;
                     if (director == null || director.playableAsset is not TimelineAsset)
