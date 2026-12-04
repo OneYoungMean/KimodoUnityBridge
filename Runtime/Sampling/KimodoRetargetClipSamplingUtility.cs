@@ -924,7 +924,7 @@ namespace KimodoBridge
             out MuscleSample sampleData,
             out string error)
         {
-            sampleData = new MuscleSample();
+            sampleData = null;
             error = string.Empty;
 
             if (!TryCaptureMuscleSample(cache, out MuscleSample sample, out error))
@@ -938,10 +938,10 @@ namespace KimodoBridge
                 return false;
             }
 
-            // The retarget sampler already produced the canonical 70D payload,
-            // including the body-relative footTQ transport. Keep it intact;
+            // Keep the canonical 70D payload and any runtime-only finger
+            // sidecar produced by the same HumanPose evaluation intact;
             // world-space effectors remain separate SampleResult channels.
-            sampleData.data = (float[])sample.data.Clone();
+            sampleData = sample.Clone();
 
             return true;
         }

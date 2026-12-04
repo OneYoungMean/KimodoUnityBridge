@@ -9,27 +9,38 @@ namespace KimodoBridge
     {
         // Unity's remaining humanoid muscles cover jaw, eyes and fingers.
         private static readonly int[] GeneratedMuscleIndices = KimodoMuscleSampleHumanPoseAdapter.UnityBodyMuscleIndices;
+        private static readonly int[] GeneratedFingerMuscleIndices = KimodoMuscleSampleHumanPoseAdapter.UnityFingerMuscleIndices;
 
         /// <summary>Writes only the 49 body-muscle channels for callers that
         /// explicitly need a muscle-only clip. Retarget output must use
         /// <see cref="WriteRetargetMuscleCurves"/> instead.</summary>
         internal static bool WriteBodyMuscleCurves(IReadOnlyList<MuscleSample> samples, AnimationClip clip, out string error)
         {
-            return WriteMuscleCurves(samples, clip, out error, includeRootTransform: false, includeFootTqChannels: false);
+            return WriteMuscleCurves(
+                samples, clip, out error,
+                includeRootTransform: false,
+                includeFootTqChannels: false,
+                includeFingerMuscles: false);
         }
 
         /// <summary>
         /// Writes the complete MuscleSample transport consumed by the existing
-        /// retarget PlayableGraph: 49 body muscles plus RootT/RootQ and the two
-        /// foot T/Q channels. This is still one retarget pipeline; these are
-        /// the channels of its temporary clip, not a second solver.
+        /// retarget PlayableGraph: 49 body muscles plus RootT/RootQ, the two
+        /// foot T/Q channels, and optional finger muscle curves when the
+        /// samples carry the runtime finger sidecar. This is still one
+        /// retarget pipeline; these are the channels of its temporary clip,
+        /// not a second solver.
         /// </summary>
         internal static bool WriteRetargetMuscleCurves(
             IReadOnlyList<MuscleSample> samples,
             AnimationClip clip,
             out string error)
         {
-            return WriteMuscleCurves(samples, clip, out error, includeRootTransform: true, includeFootTqChannels: true);
+            return WriteMuscleCurves(
+                samples, clip, out error,
+                includeRootTransform: true,
+                includeFootTqChannels: true,
+                includeFingerMuscles: true);
         }
 
         internal static bool WriteRetargetMuscleCurves(
@@ -42,7 +53,10 @@ namespace KimodoBridge
             if (!ValidateFrameTimes(frameTimesSeconds, samples?.Count ?? 0, durationSeconds, out error))
                 return false;
             return WriteMuscleCurves(
-                samples, clip, out error, includeRootTransform: true, includeFootTqChannels: true,
+                samples, clip, out error,
+                includeRootTransform: true,
+                includeFootTqChannels: true,
+                includeFingerMuscles: true,
                 frameTimesSeconds: frameTimesSeconds, durationSeconds: durationSeconds);
         }
 
@@ -52,6 +66,7 @@ namespace KimodoBridge
             out string error,
             bool includeRootTransform,
             bool includeFootTqChannels,
+            bool includeFingerMuscles,
             IReadOnlyList<float> frameTimesSeconds = null,
             float? durationSeconds = null)
         {
@@ -73,6 +88,20 @@ namespace KimodoBridge
                 {
                     error = $"Generated muscle index {GeneratedMuscleIndices[i]} is not available in this Unity version.";
                     return false;
+                }
+            }
+
+            bool writeFingerMuscles = includeFingerMuscles && HasFingerMuscles(samples);
+            if (writeFingerMuscles)
+            {
+                for (int i = 0; i < GeneratedFingerMuscleIndices.Length; i++)
+                {
+                    if (GeneratedFingerMuscleIndices[i] < 0 ||
+                        GeneratedFingerMuscleIndices[i] >= muscleNames.Length)
+                    {
+                        error = $"Generated finger muscle index {GeneratedFingerMuscleIndices[i]} is not available in this Unity version.";
+                        return false;
+                    }
                 }
             }
 
@@ -102,6 +131,13 @@ namespace KimodoBridge
             for (int i = 0; i < muscleCurves.Length; i++)
             {
                 muscleCurves[i] = new AnimationCurve();
+            }
+            var fingerCurves = writeFingerMuscles
+                ? new AnimationCurve[GeneratedFingerMuscleIndices.Length]
+                : Array.Empty<AnimationCurve>();
+            for (int i = 0; i < fingerCurves.Length; i++)
+            {
+                fingerCurves[i] = new AnimationCurve();
             }
 
             float frameRate = KimodoRetargetClipSamplingUtility.ResolveFrameRate(clip);
@@ -161,6 +197,12 @@ namespace KimodoBridge
                     float value = unityMuscleIndex < pose.muscles.Length ? pose.muscles[unityMuscleIndex] : 0f;
                     muscleCurves[muscle].AddKey(time, value);
                 }
+                for (int muscle = 0; muscle < fingerCurves.Length; muscle++)
+                {
+                    int unityMuscleIndex = GeneratedFingerMuscleIndices[muscle];
+                    float value = unityMuscleIndex < pose.muscles.Length ? pose.muscles[unityMuscleIndex] : 0f;
+                    fingerCurves[muscle].AddKey(time, value);
+                }
             }
 
             if (includeRootTransform)
@@ -184,8 +226,30 @@ namespace KimodoBridge
                     SetFloatCurve(clip, muscleName, muscleCurves[muscle]);
                 }
             }
+            for (int muscle = 0; muscle < fingerCurves.Length; muscle++)
+            {
+                string muscleName = GetAnimatorMusclePropertyName(
+                    muscleNames[GeneratedFingerMuscleIndices[muscle]]);
+                if (!string.IsNullOrWhiteSpace(muscleName))
+                {
+                    SetFloatCurve(clip, muscleName, fingerCurves[muscle]);
+                }
+            }
 
             return true;
+        }
+
+        private static bool HasFingerMuscles(IReadOnlyList<MuscleSample> samples)
+        {
+            for (int i = 0; i < samples.Count; i++)
+            {
+                if (KimodoMuscleSampleHumanPoseAdapter.HasFingerMuscles(samples[i]))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private static bool ValidateFrameTimes(

@@ -631,6 +631,8 @@ namespace KimodoUnityBridge.Command.Tests
             Assert.That(typeof(KimodoUnityBridge.Api.Animation).GetMethod("Generate"), Is.Not.Null);
             Assert.That(typeof(KimodoUnityBridge.Api.Animation).GetMethod("GenerateAsync"), Is.Not.Null);
             Assert.That(typeof(KimodoUnityBridge.Api.Generation).GetMethod("Get"), Is.Not.Null);
+            Assert.That(typeof(KimodoUnityBridge.Api.Pose).GetMethod("FromMedia"), Is.Not.Null);
+            Assert.That(typeof(KimodoUnityBridge.Api.Pose).GetMethod("FromMediaAsync"), Is.Not.Null);
             Assert.That(typeof(KimodoUnityBridge.Api.Pose).GetMethod("Set"), Is.Not.Null);
             Assert.That(typeof(KimodoUnityBridge.Api.Clip).GetMethod("Inspect"), Is.Not.Null);
         }

@@ -48,7 +48,10 @@ namespace KimodoBridge
     {
         // Atomic muscle pose: 49 body muscles followed by rootTQ, leftFootTQ
         // and rightFootTQ. HumanPose is an API boundary, never stored here.
+        // Finger muscles are an optional runtime-only sidecar and are not part
+        // of the existing 70D command/sample payload.
         public float[] data = KimodoSampleDataLayout.CreateBuffer();
+        internal float[] fingerMuscles;
         /// <summary>
         /// Unity's temporary HumanPose view of this 70D payload. The returned
         /// value is rebuilt from <see cref="data"/> on each access; MuscleSample
@@ -62,7 +65,8 @@ namespace KimodoBridge
         {
             return new MuscleSample
             {
-                data = data != null ? (float[])data.Clone() : KimodoSampleDataLayout.CreateBuffer()
+                data = data != null ? (float[])data.Clone() : KimodoSampleDataLayout.CreateBuffer(),
+                fingerMuscles = fingerMuscles != null ? (float[])fingerMuscles.Clone() : null
             };
         }
 

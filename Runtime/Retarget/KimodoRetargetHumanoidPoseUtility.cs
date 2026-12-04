@@ -7,10 +7,11 @@ namespace KimodoBridge
     internal static class KimodoRetargetHumanoidPoseUtility
     {
         /// <summary>
-        /// Captures the canonical 70D sample from one already evaluated
-        /// retarget skeleton. HumanPose and the world bones are read from the
-        /// same evaluation, so rootTQ and footTQ cannot come from different
-        /// frames or from a later compatibility conversion.
+        /// Captures the canonical 70D sample plus its optional runtime finger
+        /// sidecar from one already evaluated retarget skeleton. HumanPose and
+        /// the world bones are read from the same evaluation, so rootTQ and
+        /// footTQ cannot come from different frames or from a later
+        /// compatibility conversion.
         /// </summary>
         internal static bool TryCaptureEvaluatedMuscleSample(
             RetargetSkeleton cache,
@@ -55,6 +56,10 @@ namespace KimodoBridge
             {
                 int unityIndex = KimodoMuscleSampleHumanPoseAdapter.UnityBodyMuscleIndices[i];
                 sample.data[i] = unityIndex < muscles.Length ? muscles[unityIndex] : 0f;
+            }
+            if (KimodoMuscleSampleHumanPoseAdapter.TryCaptureFingerMuscles(muscles, out float[] fingerMuscles))
+            {
+                sample.fingerMuscles = fingerMuscles;
             }
             sample.SetRoot(pose.bodyPosition, pose.bodyRotation);
             if (cache != null)

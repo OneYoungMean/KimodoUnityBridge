@@ -213,6 +213,16 @@ namespace KimodoUnityBridge.Api
 
     public static class Pose
     {
+        public static string FromMedia(string argumentsJson) =>
+            Command.command_context.InvokeAnimationApi(Command.command_context.PoseFromMediaCommand, argumentsJson,
+                Command.command_context.AnalyzeMocapMedia);
+
+        public static Task<string> FromMediaAsync(string argumentsJson)
+        {
+            string initial = FromMedia(argumentsJson);
+            return Command.command_context.AwaitCommandResultAsync(Command.command_context.PoseFromMediaCommand, argumentsJson, initial);
+        }
+
         public static string Analysis(string argumentsJson) =>
             Command.command_context.PoseAnalysis(argumentsJson);
 

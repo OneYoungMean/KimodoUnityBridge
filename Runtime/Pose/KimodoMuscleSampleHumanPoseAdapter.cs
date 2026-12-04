@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace KimodoBridge
@@ -18,6 +20,43 @@ namespace KimodoBridge
             46, 47, 48, 49, 50, 51, 52, 53, 54
         };
 
+        /// <summary>
+        /// Unity Humanoid muscle indices for the ten finger chains. These are
+        /// kept as an optional sidecar on MuscleSample so the existing 70D
+        /// command/sample contract remains unchanged.
+        /// </summary>
+        public static readonly int[] UnityFingerMuscleIndices = ResolveFingerMuscleIndices();
+
+        internal static bool HasFingerMuscles(MuscleSample sample) =>
+            sample?.fingerMuscles != null &&
+            sample.fingerMuscles.Length == UnityFingerMuscleIndices.Length &&
+            UnityFingerMuscleIndices.Length > 0;
+
+        internal static bool TryCaptureFingerMuscles(float[] muscles, out float[] values)
+        {
+            values = null;
+            if (muscles == null || UnityFingerMuscleIndices.Length == 0)
+            {
+                return false;
+            }
+
+            var captured = new float[UnityFingerMuscleIndices.Length];
+            for (int i = 0; i < UnityFingerMuscleIndices.Length; i++)
+            {
+                int unityIndex = UnityFingerMuscleIndices[i];
+                if (unityIndex < 0 || unityIndex >= muscles.Length ||
+                    !IsFinite(muscles[unityIndex]))
+                {
+                    return false;
+                }
+
+                captured[i] = muscles[unityIndex];
+            }
+
+            values = captured;
+            return true;
+        }
+
         internal static HumanPose ToHumanPose(MuscleSample sample)
         {
             if (sample == null || !sample.IsValid)
@@ -34,6 +73,17 @@ namespace KimodoBridge
             for (int i = 0; i < UnityBodyMuscleIndices.Length; i++)
             {
                 pose.muscles[UnityBodyMuscleIndices[i]] = sample.data[i];
+            }
+            if (HasFingerMuscles(sample))
+            {
+                for (int i = 0; i < UnityFingerMuscleIndices.Length; i++)
+                {
+                    int unityIndex = UnityFingerMuscleIndices[i];
+                    if (unityIndex < pose.muscles.Length)
+                    {
+                        pose.muscles[unityIndex] = sample.fingerMuscles[i];
+                    }
+                }
             }
 
             sample.GetRoot(out pose.bodyPosition, out pose.bodyRotation);
@@ -69,6 +119,56 @@ namespace KimodoBridge
             {
                 pose.muscles = new float[HumanTrait.MuscleCount];
             }
+        }
+
+        private static int[] ResolveFingerMuscleIndices()
+        {
+            string[] muscleNames = HumanTrait.MuscleName;
+            if (muscleNames == null || muscleNames.Length == 0)
+            {
+                return Array.Empty<int>();
+            }
+
+            var indices = new List<int>();
+            for (int i = 0; i < muscleNames.Length; i++)
+            {
+                if (IsFingerMuscleName(muscleNames[i]))
+                {
+                    indices.Add(i);
+                }
+            }
+
+            return indices.ToArray();
+        }
+
+        private static bool IsFingerMuscleName(string muscleName)
+        {
+            string[] tokens = muscleName?.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            if (tokens == null || tokens.Length < 3 || tokens.Length > 4 ||
+                (!string.Equals(tokens[0], "Left", StringComparison.Ordinal) &&
+                 !string.Equals(tokens[0], "Right", StringComparison.Ordinal)))
+            {
+                return false;
+            }
+
+            if (!string.Equals(tokens[1], "Thumb", StringComparison.Ordinal) &&
+                !string.Equals(tokens[1], "Index", StringComparison.Ordinal) &&
+                !string.Equals(tokens[1], "Middle", StringComparison.Ordinal) &&
+                !string.Equals(tokens[1], "Ring", StringComparison.Ordinal) &&
+                !string.Equals(tokens[1], "Little", StringComparison.Ordinal))
+            {
+                return false;
+            }
+
+            if (tokens.Length == 3)
+            {
+                return string.Equals(tokens[2], "Spread", StringComparison.Ordinal);
+            }
+
+            return (string.Equals(tokens[2], "1", StringComparison.Ordinal) ||
+                    string.Equals(tokens[2], "2", StringComparison.Ordinal) ||
+                    string.Equals(tokens[2], "3", StringComparison.Ordinal)) &&
+                   string.Equals(tokens[3], "Stretched", StringComparison.Ordinal);
         }
     }
 }

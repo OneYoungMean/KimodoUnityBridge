@@ -99,6 +99,72 @@ namespace KimodoBridge.Editor.Tests
         }
 
         [Test]
+        public void WriteMuscleClip_ExportsOptionalFingerMusclesWhenPresent()
+        {
+            var clip = new AnimationClip { frameRate = 30f };
+            try
+            {
+                int[] fingerIndices = KimodoMuscleSampleHumanPoseAdapter.UnityFingerMuscleIndices;
+                Assert.That(fingerIndices.Length, Is.EqualTo(40));
+
+                var sample = new MuscleSample();
+                sample.SetRoot(Vector3.zero, Quaternion.identity);
+                sample.fingerMuscles = new float[fingerIndices.Length];
+                for (int i = 0; i < sample.fingerMuscles.Length; i++)
+                {
+                    sample.fingerMuscles[i] = 0.1f + i * 0.01f;
+                }
+
+                MuscleSample clonedSample = sample.Clone();
+                Assert.That(clonedSample.fingerMuscles, Is.Not.SameAs(sample.fingerMuscles));
+                HumanPose reconstructedPose = KimodoMuscleSampleHumanPoseAdapter.ToHumanPose(clonedSample);
+                for (int i = 0; i < fingerIndices.Length; i++)
+                {
+                    Assert.That(
+                        reconstructedPose.muscles[fingerIndices[i]],
+                        Is.EqualTo(clonedSample.fingerMuscles[i]).Within(1e-5f));
+                }
+
+                Assert.That(
+                    KimodoRetargetCoreUtility.WriteMuscleSampleToMuscleClip(
+                        new[] { clonedSample }, clip, out string error),
+                    Is.True,
+                    error);
+
+                EditorCurveBinding[] bindings = AnimationUtility.GetCurveBindings(clip);
+                var actualFingerProperties = new Dictionary<string, float>(StringComparer.Ordinal);
+                for (int i = 0; i < bindings.Length; i++)
+                {
+                    EditorCurveBinding binding = bindings[i];
+                    if (binding.type == typeof(Animator) &&
+                        (binding.propertyName.StartsWith("LeftHand.", StringComparison.Ordinal) ||
+                         binding.propertyName.StartsWith("RightHand.", StringComparison.Ordinal)))
+                    {
+                        actualFingerProperties[binding.propertyName] =
+                            AnimationUtility.GetEditorCurve(clip, binding).Evaluate(0f);
+                    }
+                }
+
+                string[] muscleNames = HumanTrait.MuscleName;
+                Assert.That(actualFingerProperties, Has.Count.EqualTo(fingerIndices.Length));
+                for (int i = 0; i < fingerIndices.Length; i++)
+                {
+                    string propertyName = KimodoRetargetClipWriter.GetAnimatorMusclePropertyName(
+                        muscleNames[fingerIndices[i]]);
+                    Assert.That(actualFingerProperties.ContainsKey(propertyName), Is.True, propertyName);
+                    Assert.That(
+                        actualFingerProperties[propertyName],
+                        Is.EqualTo(clonedSample.fingerMuscles[i]).Within(1e-5f),
+                        propertyName);
+                }
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(clip);
+            }
+        }
+
+        [Test]
         public void WriteMuscleClip_DoesNotExportHandIkGoals()
         {
             var clip = new AnimationClip { frameRate = 30f };

@@ -35,7 +35,21 @@ string result = KimodoUnityBridge.Api.Animation.Generate(argumentsJson);
 Plan the complete visible Unity result before choosing tools. Kimodo commands, Unity Editor APIs, Timeline APIs, AnimationClip/AnimationCurve APIs, runtime APIs, and project-local tools are peer routes in the same execution loop. Honor a user-specified command or tool route and invoke it. When the user has not specified a route, choose the route that directly produces the requested result. Read the live schema or `kimodo.help` when available; when the connected Editor is unavailable, use the checked-in help as the starting reference and adapt to structured errors from the call. Use protocol command names, not internal C# handler names. Run Unity command-line invocations through PowerShell, and execute the dispatcher in the connected Editor. Command frames use 60 FPS; use the documented Clip-relative or Timeline-global origin for each field. For each subtask, record `subtask → route → output → acceptance check`. If an operation is better represented by an allowed Unity or project API, use that API directly and record the route.
 
 [`Command/help.json`](../Command/help.json) is the checked-in command reference; compare it with the connected Editor's live schema whenever that schema is available.
+## Public command API and transports
 
+Kimodo has one public command API: the JSON command surface defined by the live dispatcher schema. Unity CLI users should select public command names and fields from that schema. Other layers call or implement this same command path, or communicate with the backend internally.
+
+| Layer | How it is called | Role |
+| --- | --- | --- |
+| Public command API | `command_dispatcher.Invoke(name, json)` or `InvokeAsync(name, json)` | The authoritative command names, arguments, and response contract. `pose.frommedia` is part of this surface. |
+| Unity CLI transport | `unity command kimodo_command --name <public-command> --arguments-json <json>` | Forwards a public command to the dispatcher on the Editor main thread. The adapter is available when the project enables `com.unity.pipeline`. |
+| Editor host transport | An Editor-script or connected tool that invokes the dispatcher | Another way to reach the same public command API. It does not define a separate schema. |
+| In-process `Api.*` facade | Unity-side C# methods such as `Api.Animation.Generate` or `Api.Pose.FromMedia` | Convenience wrappers for in-process callers. This facade is not the command catalogue, but it reuses the public command contract. |
+| QuickServer runtime protocol | Unity Bridge client or local `quickserver_cli` using `kimodo-quickserver-tcp` | Internal Unity-to-Python runtime communication with its own backend protocol and KMB payloads. It is not the public Kimodo CLI command API. |
+
+The `pose.frommedia` command is exposed by the dispatcher and by `Api.Pose.FromMedia`. Both submit the same JSON contract and return a `mocap:` request ID, then route the request through the internal bridge to QuickServer. `Api.Pose.FromMediaAsync` waits cooperatively for the `wait_seconds` window when requested. A direct QuickServer protocol call returns backend data for its caller to handle; it does not use the dispatcher command contract or perform the Unity Timeline import.
+
+The checked-in QuickServer supervisor binds to `127.0.0.1` on a dynamic local port recorded in `serverport`. This is a local runtime channel between Unity and the Python service.
 Resolve character, Clip, Timeline, and Session references through `session.context` and the relevant command results. Use returned handles for scene objects, `{track,index}` for Pose slots, and asset paths for fields that accept paths.
 
 The active Unity scene, Timeline, and Kimodo Session are an editable working pipeline. The agent may switch context and extend an existing Timeline by inserting tracks, clips, bindings, or synchronized prop motion. Preserve existing tracks and clips by default; prefer adding a track or making a derived Timeline over rewriting or rebuilding existing content. Modify existing content only when required by the task, and preserve a recoverable original first. After editing, verify the active scene/session, track bindings, clip ranges, and synchronization in the intended Timeline.

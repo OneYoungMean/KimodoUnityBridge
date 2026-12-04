@@ -35,7 +35,21 @@ string result = KimodoUnityBridge.Api.Animation.Generate(argumentsJson);
 选择工具前，先规划在 Unity 中最终可见的完整结果。Kimodo 命令、Unity Editor API、Timeline API、AnimationClip／AnimationCurve API、运行时 API 和项目本地工具，都是同一执行循环中的平等路径。用户明确指定命令或工具路径时，按该路径实际调用；用户未指定时，选择能直接产出目标结果的路径。实时 schema 可用时优先读取；连接的 Editor 不可用时，以仓库 `help.json` 为起点，并根据调用返回的结构化错误调整。使用协议中的命令名，不使用内部 C# 处理函数名。Unity 命令行调用必须通过 PowerShell 执行，并在已连接的 Editor 中执行 dispatcher。命令帧率为 60 FPS；每个字段应按文档规定，使用 Clip 相对帧或 Timeline 全局帧作为基准。为每个子任务记录 `子任务 → 实现路径 → 产物 → 验收检查`。如果某项操作更适合使用被允许的 Unity 或项目 API 表达，就直接使用该 API，并记录所用路径。
 
 [`Command/help.json`](../Command/help.json) 是仓库中的命令参考；实时 schema 可用时，应与之对照。
+## 公开命令 API 与传输方式
 
+Kimodo 只有一套公开命令 API：由实时 dispatcher schema 定义的 JSON 命令面。使用 Unity CLI 时，应从该 schema 选择公开命令名和字段。其他层负责调用这套命令，或在内部与后端通信。
+
+| 层 | 调用方式 | 作用 |
+| --- | --- | --- |
+| 公开命令 API | `command_dispatcher.Invoke(name, json)` 或 `InvokeAsync(name, json)` | 权威的命令名、参数和响应契约。`pose.frommedia` 属于这个命令面。 |
+| Unity CLI 传输层 | `unity command kimodo_command --name <公开命令> --arguments-json <json>` | 在 Editor 主线程将公开命令转发给 dispatcher。项目启用 `com.unity.pipeline` 后才提供此适配器。 |
+| Editor 宿主传输层 | Editor 脚本或调用 dispatcher 的已连接工具 | 以另一种方式访问同一公开命令 API，不定义另一套 schema。 |
+| 进程内 `Api.*` facade | Unity 内 C# 方法，例如 `Api.Animation.Generate` 或 `Api.Pose.FromMedia` | 面向进程内调用方的便捷封装，不是命令目录，但复用公开命令契约。 |
+| QuickServer 运行时协议 | Unity Bridge 客户端或本机 `quickserver_cli` 使用 `kimodo-quickserver-tcp` | Unity 到 Python 运行时的内部通信，使用自己的后端协议和 KMB 载荷，不是公开 Kimodo CLI 命令 API。 |
+
+`pose.frommedia` 同时由 dispatcher 和 `Api.Pose.FromMedia` 暴露。两者提交相同的 JSON 契约并返回 `mocap:` 前缀的 request ID，再通过内部 bridge 将请求送到 QuickServer。`Api.Pose.FromMediaAsync` 会在指定的 `wait_seconds` 窗口内协作等待。直接调用 QuickServer 协议时，调用方接收并处理后端数据，不走 dispatcher 命令契约，也不会自动执行 Unity Timeline 导入。
+
+当前仓库中的 QuickServer supervisor 绑定 `127.0.0.1` 和动态本机端口，端口记录在 `serverport` 中。这是 Unity 与 Python 服务之间的本机运行时通道。
 通过 `session.context` 和相关命令返回结果解析角色、Clip、Timeline 和 Session 引用。场景对象使用返回的句柄，Pose 槽位使用 `{track,index}`，接受路径的字段使用资产路径。
 
 当前 Unity 场景、Timeline 和 Kimodo Session 构成可编辑的工作管线。Agent 可以切换上下文，也可以通过插入轨道、Clip、绑定或同步的道具运动扩展现有 Timeline。默认保留已有轨道和 Clip；优先添加轨道或创建派生 Timeline，而不是重写或重建现有内容。只有任务确实需要时才修改现有内容，并先保留可恢复的原始版本。编辑后，在目标 Timeline 中验证当前场景／Session、轨道绑定、Clip 范围和同步关系。
