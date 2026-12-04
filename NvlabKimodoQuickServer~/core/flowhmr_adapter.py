@@ -18,6 +18,7 @@ from core.camera_alignment import (
     solve_camera_world_alignment,
     transform_camera_track_actor_to_unity,
     transform_camera_track_to_actor_world,
+    repair_camera_track_for_shot_cuts,
 )
 from core.protocol.kmb_motion import KmbCameraTrack, KmbMotion, encode_kmb1
 
@@ -110,6 +111,8 @@ def _load_camera_track(camera_npz_path: str | Path, frame_count: int, fps: float
     # These are distinct reflections: world X mirrors with the imported motion,
     # and camera-local Y changes from image-down to Unity-up.
     positions, rotations = transform_camera_track_actor_to_unity(actor_positions, actor_rotations)
+    positions, rotations, _camera_segments = repair_camera_track_for_shot_cuts(
+        camera_rt, positions, rotations)
     quaternions = _rotation_matrix_to_wxyz(rotations)
     if not np.isfinite(positions).all() or not np.isfinite(quaternions).all():
         raise ValueError("FlowHMR camera cache contains non-finite values.")

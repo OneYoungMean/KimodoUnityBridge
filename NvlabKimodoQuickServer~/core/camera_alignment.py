@@ -217,10 +217,202 @@ def _select_keypoint_observations(keypoints: np.ndarray, actor_joints: np.ndarra
     return points[indices], obs[indices], indices
 
 
+
 def _camera_centers_from_rt(camera_rt: np.ndarray) -> np.ndarray:
     """Return camera-to-world centers from world-to-camera matrices."""
     rotation_c2w = camera_rt[:, :3, :3].transpose(0, 2, 1)
     return -np.einsum("nij,nj->ni", rotation_c2w, camera_rt[:, :3, 3])
+
+
+def _camera_forward_from_rt(camera_rt: np.ndarray) -> np.ndarray:
+    """Return normalized camera optical axes in the world basis."""
+    rotation_c2w = np.asarray(camera_rt, dtype=np.float64)[:, :3, :3].transpose(0, 2, 1)
+    forward = rotation_c2w[:, :, 2]
+    return forward / np.maximum(np.linalg.norm(forward, axis=1, keepdims=True), 1e-12)
+
+
+def _robust_limit(values: np.ndarray, floor: float, mad_scale: float = 8.0) -> float:
+    finite = np.asarray(values, dtype=np.float64)
+    finite = finite[np.isfinite(finite)]
+    if finite.size == 0:
+        return float(floor)
+    median = float(np.median(finite))
+    mad = float(np.median(np.abs(finite - median)))
+    return max(float(floor), median + mad_scale * 1.4826 * mad)
+
+
+def _detect_camera_shot_segments(
+        camera_rt: np.ndarray, positions: np.ndarray | None = None) -> np.ndarray:
+    """Split persistent camera jumps into shots; leave short terminal flips as outliers."""
+    camera_rt = np.asarray(camera_rt, dtype=np.float64)
+    frame_count = int(camera_rt.shape[0])
+    if frame_count <= 1:
+        return np.zeros(frame_count, dtype=np.int64)
+
+    forward = _camera_forward_from_rt(camera_rt)
+    forward_dot = np.sum(forward[:-1] * forward[1:], axis=1).clip(-1.0, 1.0)
+    rotation_step = np.arccos(forward_dot)
+    center_step = np.linalg.norm(np.diff(_camera_centers_from_rt(camera_rt), axis=0), axis=1)
+    raw_cut = ((rotation_step > np.deg2rad(55.0)) |
+               (center_step > _robust_limit(center_step, 0.75, mad_scale=12.0)))
+
+    candidate_positions = None
+    if positions is not None:
+        candidate_positions = np.asarray(positions, dtype=np.float64)
+        if candidate_positions.shape == (frame_count, 3) and np.isfinite(candidate_positions).all():
+            position_step = np.linalg.norm(np.diff(candidate_positions, axis=0), axis=1)
+            raw_cut |= position_step > _robust_limit(position_step, 0.75, mad_scale=12.0)
+        else:
+            candidate_positions = None
+
+    cuts = np.zeros(frame_count, dtype=bool)
+    for boundary in np.flatnonzero(raw_cut) + 1:
+        post_end = min(frame_count, int(boundary) + 3)
+        if post_end - int(boundary) < 3:
+            continue
+        pre_start = max(0, int(boundary) - 3)
+        pre_forward = np.median(forward[pre_start:int(boundary)], axis=0)
+        post_forward = np.median(forward[int(boundary):post_end], axis=0)
+        pre_forward /= max(float(np.linalg.norm(pre_forward)), 1e-12)
+        post_forward /= max(float(np.linalg.norm(post_forward)), 1e-12)
+        if float(np.dot(pre_forward, post_forward)) < 0.5:
+            cuts[int(boundary)] = True
+            continue
+        if candidate_positions is not None:
+            pre_center = np.median(candidate_positions[pre_start:int(boundary)], axis=0)
+            post_center = np.median(candidate_positions[int(boundary):post_end], axis=0)
+            if float(np.linalg.norm(post_center - pre_center)) > 0.75:
+                cuts[int(boundary)] = True
+    return np.cumsum(cuts, dtype=np.int64)
+
+
+def _smooth_by_camera_segments(values: np.ndarray, segment_ids: np.ndarray,
+                               gaussian_filter1d, sigma: float) -> np.ndarray:
+    values = np.asarray(values, dtype=np.float64)
+    segment_ids = np.asarray(segment_ids, dtype=np.int64).reshape(-1)
+    if values.shape[0] != segment_ids.size:
+        raise ValueError("Camera segment ids must match the trajectory frame count.")
+    result = values.copy()
+    for segment in np.unique(segment_ids):
+        rows = np.flatnonzero(segment_ids == segment)
+        if rows.size >= 2:
+            result[rows] = gaussian_filter1d(values[rows], sigma=sigma, axis=0, mode="nearest")
+    return result
+
+
+def _filter_camera_alignment_frames(
+        camera_rt: np.ndarray, indices: np.ndarray, points: np.ndarray,
+        observations: np.ndarray, segment_ids: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Remove flipped VGGT samples without deleting persistent shot segments."""
+    indices = np.asarray(indices, dtype=np.int64)
+    if indices.size <= 4:
+        return indices, points, observations
+    selected_segments = np.asarray(segment_ids, dtype=np.int64)[indices]
+    selected_forward = _camera_forward_from_rt(np.asarray(camera_rt)[indices])
+    selected_centers = _camera_centers_from_rt(np.asarray(camera_rt))[indices]
+    keep = np.ones(indices.size, dtype=bool)
+    for segment in np.unique(selected_segments):
+        rows = np.flatnonzero(selected_segments == segment)
+        if rows.size == 0:
+            continue
+        median_forward = np.median(selected_forward[rows], axis=0)
+        median_forward /= max(float(np.linalg.norm(median_forward)), 1e-12)
+        keep[rows[selected_forward[rows] @ median_forward < 0.5]] = False
+        center_dev = np.linalg.norm(
+            selected_centers[rows] - np.median(selected_centers[rows], axis=0), axis=1)
+        center_limit = _robust_limit(center_dev, 0.35)
+        tail_start = max(0, rows.size - max(3, int(np.ceil(rows.size * 0.05))))
+        tail_rows = rows[tail_start:]
+        terminal_bad = center_dev[tail_start:] > center_limit
+        if int(terminal_bad.sum()) > 0 and int(terminal_bad.sum()) <= max(32, int(rows.size * 0.10)):
+            keep[tail_rows[terminal_bad]] = False
+    if int(keep.sum()) < 4 or bool(keep.all()):
+        return indices, points, observations
+    return indices[keep], points[keep], observations[keep]
+
+
+def _interpolate_center_correction(frame_count: int, indices: np.ndarray,
+                                   selected_correction: np.ndarray,
+                                   segment_ids: np.ndarray | None = None) -> np.ndarray:
+    """Interpolate corrections within shots, never across a cut."""
+    indices = np.asarray(indices, dtype=np.int64)
+    selected_correction = np.asarray(selected_correction, dtype=np.float64)
+    if segment_ids is None:
+        segment_ids = np.zeros(frame_count, dtype=np.int64)
+    segment_ids = np.asarray(segment_ids, dtype=np.int64).reshape(-1)
+    if segment_ids.size != frame_count:
+        raise ValueError("Camera segment ids must match the trajectory frame count.")
+    result = np.zeros((frame_count, selected_correction.shape[1]), dtype=np.float64)
+    selected_segments = segment_ids[indices]
+    for segment in np.unique(segment_ids):
+        full_rows = np.flatnonzero(segment_ids == segment)
+        sample_mask = selected_segments == segment
+        sample_rows = indices[sample_mask]
+        if full_rows.size == 0 or sample_rows.size == 0:
+            continue
+        order = np.argsort(sample_rows)
+        sample_rows = sample_rows[order]
+        sample_values = selected_correction[sample_mask][order]
+        for axis in range(selected_correction.shape[1]):
+            result[full_rows, axis] = np.interp(
+                full_rows.astype(np.float64), sample_rows.astype(np.float64), sample_values[:, axis])
+    return result
+
+
+def repair_camera_track_for_shot_cuts(
+        camera_rt: np.ndarray, positions: np.ndarray, rotations: np.ndarray
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Freeze short VGGT outlier runs while preserving shot discontinuities."""
+    camera_rt = np.asarray(camera_rt, dtype=np.float64)
+    repaired_positions = np.asarray(positions, dtype=np.float64).copy()
+    repaired_rotations = np.asarray(rotations, dtype=np.float64).copy()
+    if repaired_positions.ndim != 2 or repaired_positions.shape[1] != 3:
+        raise ValueError(f"Camera positions must have shape [frames,3], got {repaired_positions.shape}.")
+    if repaired_rotations.shape != (len(repaired_positions), 3, 3):
+        raise ValueError("Camera rotations must match camera positions.")
+    segment_ids = _detect_camera_shot_segments(camera_rt, repaired_positions)
+
+    for segment in np.unique(segment_ids):
+        rows = np.flatnonzero(segment_ids == segment)
+        if rows.size <= 1:
+            continue
+        segment_positions = repaired_positions[rows]
+        finite = np.isfinite(segment_positions).all(axis=1) & np.isfinite(repaired_rotations[rows]).all(axis=(1, 2))
+        position_dev = np.linalg.norm(
+            segment_positions - np.median(segment_positions, axis=0), axis=1)
+        position_limit = max(0.35, 1.5 * float(np.percentile(position_dev, 95)))
+        bad = (~finite) | (position_dev > position_limit)
+
+        forward = repaired_rotations[rows][:, :, 2]
+        forward /= np.maximum(np.linalg.norm(forward, axis=1, keepdims=True), 1e-12)
+        median_forward = np.median(forward, axis=0)
+        median_forward /= max(float(np.linalg.norm(median_forward)), 1e-12)
+        bad |= (forward @ median_forward) < 0.5
+        rotation_dot = np.sum(forward[:-1] * forward[1:], axis=1)
+        bad[1:] |= rotation_dot < 0.5
+
+        position_step = np.linalg.norm(np.diff(segment_positions, axis=0), axis=1)
+        bad[1:] |= position_step > _robust_limit(position_step, 0.35)
+
+        deviation_bad = position_dev > position_limit
+        terminal_start = max(0, rows.size - max(3, int(np.ceil(rows.size * 0.05))))
+        terminal_bad = deviation_bad.copy()
+        terminal_bad[:terminal_start] = False
+        if int(terminal_bad.sum()) <= max(32, int(rows.size * 0.10)):
+            bad |= terminal_bad
+
+        valid = ~bad
+        if int(valid.sum()) == 0:
+            continue
+        valid_rows = rows[valid]
+        for local_index, row in enumerate(rows):
+            if valid[local_index]:
+                continue
+            previous = valid_rows[valid_rows < row]
+            source = int(previous[-1]) if previous.size else int(valid_rows[0])
+            repaired_positions[row] = repaired_positions[source]
+            repaired_rotations[row] = repaired_rotations[source]
+    return repaired_positions, repaired_rotations, segment_ids
 
 
 def _smooth_camera_rotations(camera_rt: np.ndarray, gaussian_filter1d, Rotation) -> np.ndarray:
@@ -241,19 +433,6 @@ def _make_camera_rt(rotations_c2w: np.ndarray, centers: np.ndarray) -> np.ndarra
     result[:, 3, 3] = 1.0
     result[:, :3, :3] = rotations_c2w.transpose(0, 2, 1)
     result[:, :3, 3] = -np.einsum("nij,nj->ni", result[:, :3, :3], centers)
-    return result
-
-
-def _interpolate_center_correction(frame_count: int, indices: np.ndarray,
-                                   selected_correction: np.ndarray) -> np.ndarray:
-    """Spread selected-frame center corrections over the full camera track."""
-    if len(indices) == frame_count:
-        return selected_correction
-    result = np.empty((frame_count, 3), dtype=np.float64)
-    full = np.arange(frame_count, dtype=np.float64)
-    sample = indices.astype(np.float64)
-    for axis in range(3):
-        result[:, axis] = np.interp(full, sample, selected_correction[:, axis])
     return result
 
 
@@ -287,6 +466,7 @@ def solve_camera_world_alignment(motion_npz_path: str, camera_npz_path: str,
         raise ValueError("Motion and camera artifacts do not have matching frame counts.")
     if image_size_hw.size != 2 or np.any(image_size_hw <= 0):
         raise ValueError("Camera cache has invalid image_size_hw.")
+    shot_segments = _detect_camera_shot_segments(camera_rt)
     observation_type = "keypoints"
     if keypoints_npz_path is not None and Path(keypoints_npz_path).is_file():
         with np.load(keypoints_npz_path, allow_pickle=False) as keypoint_data:
@@ -305,6 +485,8 @@ def solve_camera_world_alignment(motion_npz_path: str, camera_npz_path: str,
         points = actor_joints[indices]
         observations = bbox[indices]
         observation_type = "bbox"
+    indices, points, observations = _filter_camera_alignment_frames(
+        camera_rt, indices, points, observations, shot_segments)
     rt = camera_rt[indices]
     k = intrinsics[indices]
     points_fit = points
@@ -412,8 +594,8 @@ def solve_camera_world_alignment(motion_npz_path: str, camera_npz_path: str,
     # loaded camera cache. No per-frame rotation smoothing or optimization is
     # applied in this path.
     rotations_full = camera_rt[:, :3, :3].transpose(0, 2, 1).copy()
-    original_centers_full = gaussian_filter1d(
-        _camera_centers_from_rt(camera_rt), sigma=1.0, axis=0, mode="nearest")
+    original_centers_full = _smooth_by_camera_segments(
+        _camera_centers_from_rt(camera_rt), shot_segments, gaussian_filter1d, sigma=1.0)
     rotations = rotations_full[indices]
     reference_centers = original_centers_full[indices].copy()
     centers = reference_centers.copy()
@@ -501,7 +683,8 @@ def solve_camera_world_alignment(motion_npz_path: str, camera_npz_path: str,
             if step_norm > 0.25:
                 step *= 0.25 / step_norm
             center_delta[frame] = step
-        center_delta = gaussian_filter1d(center_delta, sigma=2.0, axis=0, mode="nearest")
+        center_delta = _smooth_by_camera_segments(
+            center_delta, shot_segments[indices], gaussian_filter1d, sigma=2.0)
         trajectory_factor = 1.0
         while trajectory_factor >= 1.0 / 128.0:
             candidate_centers = centers + _CAMERA_TRAJECTORY_STEP_FRACTION * trajectory_factor * center_delta
@@ -516,7 +699,7 @@ def solve_camera_world_alignment(motion_npz_path: str, camera_npz_path: str,
     if finite_errors.size == 0 or np.any(fitted_depths <= 0.0):
         raise ValueError("Dense camera trajectory fit did not converge to finite positive-depth projections.")
     full_correction = _interpolate_center_correction(
-        len(camera_rt), indices, centers - reference_centers)
+        len(camera_rt), indices, centers - reference_centers, shot_segments)
     fitted_centers_full = original_centers_full + full_correction
     median_error = float(np.median(finite_errors))
     if median_error > max(image_size_hw) * 0.15:
