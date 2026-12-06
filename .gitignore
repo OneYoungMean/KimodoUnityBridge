@@ -15,6 +15,5 @@
 /NvlabKimodoQuickServer~/vendor/FlowHMR/checkpoints/**/*.pt
 /NvlabKimodoQuickServer~/vendor/FlowHMR/checkpoints/**/*.pth
 /NvlabKimodoQuickServer~/vendor/FlowHMR/checkpoints/**/*.ckpt
-/NvlabKimodoQuickServer~/vendor/FlowHMR/assets/body_models/**/*.npz
 
 /archive/*
