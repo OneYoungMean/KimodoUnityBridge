@@ -289,7 +289,33 @@ namespace KimodoBridge
 
         internal static bool WriteBoneCurves(IReadOnlyList<BoneSample> samples, AnimationClip clip, out string error)
         {
+            return WriteBoneCurves(samples, null, 0f, clip, out error);
+        }
+
+        internal static bool WriteBoneCurves(
+            IReadOnlyList<BoneSample> samples,
+            IReadOnlyList<float> frameTimesSeconds,
+            float durationSeconds,
+            AnimationClip clip,
+            out string error)
+        {
+            return WriteBoneCurves(samples, frameTimesSeconds, durationSeconds, clip, out error, true);
+        }
+
+        internal static bool WriteBoneCurves(
+            IReadOnlyList<BoneSample> samples,
+            IReadOnlyList<float> frameTimesSeconds,
+            float durationSeconds,
+            AnimationClip clip,
+            out string error,
+            bool includeChildPositions)
+        {
             if (!ValidateWriteInputs(samples, clip, "Bone", out error))
+            {
+                return false;
+            }
+            if (frameTimesSeconds != null &&
+                !ValidateFrameTimes(frameTimesSeconds, samples.Count, durationSeconds, out error))
             {
                 return false;
             }
@@ -315,15 +341,33 @@ namespace KimodoBridge
                 bool hasPreviousRotation = false;
                 Quaternion previousRotation = Quaternion.identity;
 
+                var sampleIndices = new List<int>(samples.Count + 2);
+                var sampleTimes = new List<float>(samples.Count + 2);
+                if (frameTimesSeconds != null && frameTimesSeconds[0] > 0f)
+                {
+                    sampleIndices.Add(0);
+                    sampleTimes.Add(0f);
+                }
                 for (int frame = 0; frame < samples.Count; frame++)
                 {
-                    BoneSample sample = samples[frame];
+                    sampleIndices.Add(frame);
+                    sampleTimes.Add(frameTimesSeconds != null ? frameTimesSeconds[frame] : frame / frameRate);
+                }
+                if (frameTimesSeconds != null && durationSeconds > frameTimesSeconds[frameTimesSeconds.Count - 1])
+                {
+                    sampleIndices.Add(samples.Count - 1);
+                    sampleTimes.Add(durationSeconds);
+                }
+
+                for (int keyIndex = 0; keyIndex < sampleIndices.Count; keyIndex++)
+                {
+                    BoneSample sample = samples[sampleIndices[keyIndex]];
                     if (!IsBoneSampleFrameUsable(sample, i))
                     {
                         continue;
                     }
 
-                    float time = frame / frameRate;
+                    float time = sampleTimes[keyIndex];
                     Vector3 localPosition = sample.localPositions[i];
                     Quaternion localRotation = ResolveContinuousRotation(
                         sample.localRotations[i],
@@ -333,16 +377,10 @@ namespace KimodoBridge
                     AddQuaternionKey(time, localRotation, rotX, rotY, rotZ, rotW);
                 }
 
-                SetTransformCurves(
-                    clip,
-                    i == 0 ? string.Empty : boneNames[i],
-                    posX,
-                    posY,
-                    posZ,
-                    rotX,
-                    rotY,
-                    rotZ,
-                    rotW);
+                string path = boneNames[i] ?? string.Empty;
+                SetTransformCurves(clip, path,
+                    includeChildPositions || string.IsNullOrEmpty(path),
+                    posX, posY, posZ, rotX, rotY, rotZ, rotW);
             }
 
             return true;
@@ -408,6 +446,7 @@ namespace KimodoBridge
         private static void SetTransformCurves(
             AnimationClip clip,
             string path,
+            bool includePositionCurves,
             AnimationCurve posX,
             AnimationCurve posY,
             AnimationCurve posZ,
@@ -416,9 +455,12 @@ namespace KimodoBridge
             AnimationCurve rotZ,
             AnimationCurve rotW)
         {
-            clip.SetCurve(path, typeof(Transform), "m_LocalPosition.x", posX);
-            clip.SetCurve(path, typeof(Transform), "m_LocalPosition.y", posY);
-            clip.SetCurve(path, typeof(Transform), "m_LocalPosition.z", posZ);
+            if (includePositionCurves)
+            {
+                clip.SetCurve(path, typeof(Transform), "m_LocalPosition.x", posX);
+                clip.SetCurve(path, typeof(Transform), "m_LocalPosition.y", posY);
+                clip.SetCurve(path, typeof(Transform), "m_LocalPosition.z", posZ);
+            }
             clip.SetCurve(path, typeof(Transform), "m_LocalRotation.x", rotX);
             clip.SetCurve(path, typeof(Transform), "m_LocalRotation.y", rotY);
             clip.SetCurve(path, typeof(Transform), "m_LocalRotation.z", rotZ);

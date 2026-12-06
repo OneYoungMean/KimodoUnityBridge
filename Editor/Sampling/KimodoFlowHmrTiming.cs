@@ -11,32 +11,41 @@ namespace KimodoBridge.Editor
             JObject analysis,
             out float[] frameTimes,
             out float durationSeconds,
-            out string error)
+            out string error,
+            bool requireGlobalTimeTrack = true)
         {
             frameTimes = null;
             durationSeconds = 0f;
             error = string.Empty;
             if (motion == null || motion.FrameCount <= 0)
             {
-                error = "FlowHMR motion is null or has no frames.";
+                error = "KMB motion is null or has no frames.";
                 return false;
             }
-            if (!motion.HasGlobalTimeTrack)
-            {
-                error = "FlowHMR KMB is missing the required global_time_seconds track.";
-                return false;
-            }
-
             frameTimes = new float[motion.FrameCount];
-            for (int frame = 0; frame < frameTimes.Length; frame++)
+            if (motion.HasGlobalTimeTrack)
             {
-                if (!motion.TryReadGlobalTime(frame, out frameTimes[frame]) ||
-                    (frame > 0 && frameTimes[frame] <= frameTimes[frame - 1]))
+                for (int frame = 0; frame < frameTimes.Length; frame++)
                 {
-                    frameTimes = null;
-                    error = $"FlowHMR global_time_seconds is invalid at frame {frame}.";
+                    if (!motion.TryReadGlobalTime(frame, out frameTimes[frame]) ||
+                        (frame > 0 && frameTimes[frame] <= frameTimes[frame - 1]))
+                    {
+                        frameTimes = null;
+                        error = $"KMB global_time_seconds is invalid at frame {frame}.";
+                        return false;
+                    }
+                }
+            }
+            else
+            {
+                if (requireGlobalTimeTrack)
+                {
+                    error = "KMB is missing the required global_time_seconds track.";
                     return false;
                 }
+                float frameStep = 1f / Math.Max(1f, motion.FrameRate);
+                for (int frame = 0; frame < frameTimes.Length; frame++)
+                    frameTimes[frame] = frame * frameStep;
             }
 
             durationSeconds = analysis?.Value<float?>("source_duration_seconds") ?? 0f;
@@ -45,7 +54,7 @@ namespace KimodoBridge.Editor
             if (durationSeconds < frameTimes[frameTimes.Length - 1])
             {
                 frameTimes = null;
-                error = "FlowHMR source duration precedes the last global_time_seconds value.";
+                error = "KMB source duration precedes the last global_time_seconds value.";
                 return false;
             }
             return true;

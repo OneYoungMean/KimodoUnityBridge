@@ -3,6 +3,7 @@ using Newtonsoft.Json.Linq;
 using NUnit.Framework;
 using System.Linq;
 using System.Collections.Generic;
+using UnityEditor;
 using UnityEngine;
 using UnityEngine.Playables;
 using UnityEngine.Timeline;
@@ -174,11 +175,77 @@ namespace KimodoBridge.Editor.Tests
                 error);
             Assert.That(parsed.HasGlobalTimeTrack, Is.True);
             Assert.That(parsed.HasHumanDetectionTrack, Is.True);
+            Assert.That(parsed.ModelName, Is.EqualTo("smplh"));
             Assert.That(parsed.FrameRate, Is.EqualTo(30f));
             Assert.That(parsed.FrameCount, Is.EqualTo(3));
             Assert.That(parsed.TryReadGlobalTime(1, out float time), Is.True);
             Assert.That(time, Is.EqualTo(0.04f).Within(1e-6f));
             CollectionAssert.AreEqual(new byte[] { 1, 0, 1 }, parsed.humanDetection);
+        }
+
+        [Test]
+        public void RawMotionFlatBuffer_PreservesStandardKimodoProfileNameAndLayout()
+        {
+            string[] names = KimodoRigProfileDatabase.GetJointNamesForModel("soma30");
+            int[] parents = KimodoRigProfileDatabase.GetParentIndicesForModel("soma30");
+            int frames = 2;
+            var rotations = new List<float>(frames * names.Length * 4);
+            for (int i = 0; i < frames * names.Length; i++)
+                rotations.AddRange(new[] { 1f, 0f, 0f, 0f });
+
+            var motion = new KimodoRawMotionData(
+                frames, names.Length, 30f, names, parents,
+                new Vector3[frames], rotations, 0);
+            byte[] bytes = KimodoRawMotionUtility.ToFlatBuffer(motion, "soma30");
+
+            Assert.That(
+                KimodoRawMotionUtility.TryParseFlatBuffer(bytes, out KimodoRawMotionData parsed, out string error),
+                Is.True,
+                error);
+            Assert.That(parsed.ModelName, Is.EqualTo("soma30"));
+            CollectionAssert.AreEqual(names, parsed.JointNames);
+            CollectionAssert.AreEqual(parents, parsed.jointParents);
+        }
+
+        [Test]
+        public void KmbBoneClip_UsesOnlyEmbeddedHierarchyWithoutModelNameOrProfileAvatar()
+        {
+            const int frames = 2;
+            string[] names = { "hips", "spine", "chest" };
+            int[] parents = { -1, 0, 1 };
+            var rotations = new List<float>();
+            for (int frame = 0; frame < frames; frame++)
+            for (int joint = 0; joint < names.Length; joint++)
+                rotations.AddRange(new[] { 1f, 0f, 0f, 0f });
+            var motion = new KimodoRawMotionData(
+                frames, names.Length, 30f, names, parents,
+                new[] { Vector3.zero, new Vector3(1f, 0f, 0f) }, rotations, 0);
+            byte[] payload = KimodoRawMotionUtility.ToFlatBuffer(motion, string.Empty);
+
+            AnimationClip clip = null;
+            try
+            {
+                Assert.That(
+                    KimodoKmbBoneClipImporter.TryCreateBoneClip(
+                        payload, "GenericKmbBone", out clip, out string modelName, out string error),
+                    Is.True,
+                    error);
+                Assert.That(modelName, Is.Empty);
+                Assert.That(clip, Is.Not.Null);
+                Assert.That(AnimationUtility.GetEditorCurve(
+                    clip,
+                    EditorCurveBinding.FloatCurve("hips/spine/chest", typeof(Transform), "m_LocalRotation.w")),
+                    Is.Not.Null);
+                Assert.That(AnimationUtility.GetEditorCurve(
+                    clip,
+                    EditorCurveBinding.FloatCurve("hips/spine", typeof(Transform), "m_LocalPosition.y")),
+                    Is.Null);
+            }
+            finally
+            {
+                if (clip != null)
+                    Object.DestroyImmediate(clip);
+            }
         }
 
         private static KimodoRawMotionData CreateMotion(

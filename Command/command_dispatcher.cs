@@ -155,6 +155,12 @@ namespace KimodoUnityBridge.Command
         public static string ClipSettingsSet(string argumentsJson) =>
             Execute(argumentsJson, ClipSettingsSet);
 
+        public static string ClipFromKmb(string argumentsJson) =>
+            Execute(argumentsJson, ClipFromKmb);
+
+        public static string ClipToKmb(string argumentsJson) =>
+            Execute(argumentsJson, ClipToKmb);
+
     }
 }
 
@@ -240,6 +246,12 @@ namespace KimodoUnityBridge.Api
 
         public static string SetSettings(string argumentsJson) =>
             Command.command_context.ClipSettingsSet(argumentsJson);
+
+        public static string FromKmb(string argumentsJson) =>
+            Command.command_context.ClipFromKmb(argumentsJson);
+
+        public static string ToKmb(string argumentsJson) =>
+            Command.command_context.ClipToKmb(argumentsJson);
     }
 
     public static class Session

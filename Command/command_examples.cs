@@ -36,6 +36,10 @@ namespace KimodoUnityBridge.Command
                     @"{'clip':'<clip>'}");
                 case ClipSettingsSetCommand: return Examples("Set Loop Time or horizontal root motion behavior, then read back the applied values.",
                     @"{'clip':'<clip>','settings':{'loop_time':true,'root_motion_enabled':true}}");
+                case ClipFromKmbCommand: return Examples("Decode a KMB1 motion payload into a hierarchy-driven bone Clip.",
+                    @"{'kmb_path':'C:/data/motion.kmb','clip_name':'ImportedBoneMotion'}");
+                case ClipToKmbCommand: return Examples("Export the retained KMB1 payload from an imported or KMB-backed Clip.",
+                    @"{'clip':'<clip>','output_path':'C:/data/motion.kmb'}");
                 case PoseAnalysisCommand: return new JArray(
                     Example("Preview a point constraint when pose inspection will help assess the requested result.",
                         @"{'character':'<character>','pose_targets':[{'frame':90,'track':'<track>','index':0}],'root_targets':[{'frame':90,'position':[1.1,0,2.4]}],'effector_targets':[{'frame':90,'joint':'right_hand','position':[1.2,0.9,2.4]}],'combine':false,'camera':{'resolution':[1280,720]}}"),

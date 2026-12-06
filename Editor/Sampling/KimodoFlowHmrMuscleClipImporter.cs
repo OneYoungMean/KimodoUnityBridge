@@ -13,7 +13,9 @@ namespace KimodoBridge.Editor
             string clipName,
             out AnimationClip clip,
             out string assetPath,
-            out string error)
+            out string error,
+            bool requireHumanDetectionTrack = true,
+            bool requireGlobalTimeTrack = true)
         {
             clip = null;
             assetPath = string.Empty;
@@ -23,37 +25,45 @@ namespace KimodoBridge.Editor
                 error = "The Timeline character must have its own valid Humanoid Avatar.";
                 return false;
             }
-            if (!string.Equals(analysis?.Value<string>("model_name"), "smplh", StringComparison.OrdinalIgnoreCase))
+            string modelName = analysis?.Value<string>("model_name")?.Trim();
+            if (string.IsNullOrWhiteSpace(modelName))
             {
-                error = "FlowHMR response is not an SMPL-H motion.";
+                error = "KMB model_name is required to select its Kimodo source profile.";
                 return false;
             }
 
             byte[] bytes;
             try { bytes = Convert.FromBase64String(analysis.Value<string>("kmb_payload_base64") ?? string.Empty); }
-            catch (Exception ex) { error = $"FlowHMR KMB payload is invalid: {ex.Message}"; return false; }
+            catch (Exception ex) { error = $"KMB payload is invalid: {ex.Message}"; return false; }
             if (!KimodoRawMotionUtility.TryParseFlatBuffer(bytes, out KimodoRawMotionData motion, out error)) return false;
 
-            const int bodyJointCount = 22;
-            string[] flowHmrJointNames = KimodoRigProfileDatabase.GetJointNamesForModel("flowhmr");
-            if (motion.JointCount < bodyJointCount || motion.FrameCount <= 0)
+            KimodoRigProfileDatabase.ResolveProfile(modelName, out _, out string[] profileJointNames, out int[] profileParents);
+            if (motion.FrameCount <= 0 || motion.JointCount != profileJointNames.Length)
             {
-                error = $"SMPL-H motion needs at least {bodyJointCount} body joints; received {motion.JointCount}.";
+                error = $"KMB model '{modelName}' expects {profileJointNames.Length} joints; received {motion.JointCount}.";
                 return false;
             }
-            int availableProfileJoints = Math.Min(motion.JointCount, flowHmrJointNames.Length);
-            for (int i = 0; i < availableProfileJoints; i++)
+            if (!string.IsNullOrWhiteSpace(motion.ModelName) &&
+                !string.Equals(motion.ModelName, modelName, StringComparison.OrdinalIgnoreCase))
             {
-                if (!string.Equals(motion.jointNames[i], flowHmrJointNames[i], StringComparison.OrdinalIgnoreCase))
+                error = $"KMB payload model_name '{motion.ModelName}' does not match requested profile '{modelName}'.";
+                return false;
+            }
+            for (int i = 0; i < profileJointNames.Length; i++)
+            {
+                if (!string.Equals(motion.jointNames[i], profileJointNames[i], StringComparison.OrdinalIgnoreCase) ||
+                    motion.jointParents[i] != profileParents[i])
                 {
-                    error = $"SMPL-H joint {i} is '{motion.jointNames[i]}', expected FlowHMR profile order.";
+                    error = $"KMB joint layout does not match profile '{modelName}' at index {i}: " +
+                            $"joint='{motion.jointNames[i]}', parent={motion.jointParents[i]}, " +
+                            $"expected='{profileJointNames[i]}', parent={profileParents[i]}.";
                     return false;
                 }
             }
-            if (!KimodoRuntimeAvatarSkeletonBuilder.TryLoadAvatarByModelName("flowhmr", out Avatar sourceAvatar, out error) ||
-                !KimodoRetargetAvatarUtility.TryBuildRetargetSkeleton(sourceAvatar, "KimodoFlowHmrSource", out RetargetSkeleton source, out error))
+            if (!KimodoRuntimeAvatarSkeletonBuilder.TryLoadAvatarByModelName(modelName, out Avatar sourceAvatar, out error) ||
+                !KimodoRetargetAvatarUtility.TryBuildRetargetSkeleton(sourceAvatar, $"Kimodo_{modelName}_Source", out RetargetSkeleton source, out error))
                 return false;
-            if (!KimodoRetargetAvatarUtility.TryBuildRetargetSkeleton(targetAvatar, "KimodoFlowHmrTarget", out RetargetSkeleton target, out error))
+            if (!KimodoRetargetAvatarUtility.TryBuildRetargetSkeleton(targetAvatar, $"Kimodo_{modelName}_Target", out RetargetSkeleton target, out error))
             {
                 source.Dispose();
                 return false;
@@ -61,14 +71,14 @@ namespace KimodoBridge.Editor
 
             try
             {
-                if (!KimodoProfileSkeletonUtility.TryResolveProfileSkeleton("flowhmr", source,
+                if (!KimodoProfileSkeletonUtility.TryResolveProfileSkeleton(modelName, source,
                         out _, out _, out Transform[] joints, out error)) return false;
                 var bindRotations = new Quaternion[joints.Length];
                 for (int i = 0; i < joints.Length; i++)
                 {
                     if (!TryGetBindLocalRotation(source, joints[i], out bindRotations[i]))
                     {
-                        error = $"FlowHMR source Avatar has no bind rotation for '{motion.jointNames[i]}'.";
+                        error = $"Source Avatar for '{modelName}' has no bind rotation for '{motion.jointNames[i]}'.";
                         return false;
                     }
                 }
@@ -77,9 +87,9 @@ namespace KimodoBridge.Editor
                 var sourceSamples = new List<MuscleSample>(frames);
                 if (!KimodoFlowHmrTiming.TryRead(
                     motion, analysis,
-                    out float[] frameTimes, out float durationSeconds, out error))
+                    out float[] frameTimes, out float durationSeconds, out error, requireGlobalTimeTrack))
                     return false;
-                if (!motion.HasHumanDetectionTrack)
+                if (requireHumanDetectionTrack && !motion.HasHumanDetectionTrack)
                 {
                     error = "FlowHMR KMB is missing the required human_detection track.";
                     return false;
@@ -93,7 +103,7 @@ namespace KimodoBridge.Editor
                 int rotationJoints = KimodoRawMotionUtility.ResolveRotationJointCount(motion);
                 for (int frame = 0; frame < frames; frame++)
                 {
-                    if (!TryResolvePoseFrame(motion, frame, frames, out int poseFrame, out error))
+                    if (!TryResolvePoseFrame(motion, frame, frames, out int poseFrame, out error, requireHumanDetectionTrack))
                     {
                         return false;
                     }
@@ -102,14 +112,14 @@ namespace KimodoBridge.Editor
                     {
                         if (!motion.TryReadUnityLocalRotation(poseFrame, joint, rotationJoints, out Quaternion rotation))
                         {
-                            error = $"SMPL-H rotation is invalid at frame {poseFrame}, joint '{motion.jointNames[joint]}'.";
+                            error = $"KMB rotation is invalid at frame {poseFrame}, joint '{motion.jointNames[joint]}'.";
                             return false;
                         }
                         joints[joint].localRotation = bindRotations[joint] * rotation;
                     }
                     if (!motion.TryReadUnityRootPosition(poseFrame, out Vector3 rootPosition))
                     {
-                        error = $"SMPL-H root position is invalid at frame {poseFrame}.";
+                        error = $"KMB root position is invalid at frame {poseFrame}.";
                         return false;
                     }
                     // Match KimodoRawMotionUtility playback semantics: root translation is
@@ -117,7 +127,7 @@ namespace KimodoBridge.Editor
                     joints[0].localPosition = rootPosition;
                     if (!KimodoRetargetSamplingUtility.TryCaptureSampleData(source, out MuscleSample sourceSample, out error))
                     {
-                        error = $"Could not capture FlowHMR frame {frame}: {error}";
+                        error = $"Could not capture source frame {frame} for '{modelName}': {error}";
                         return false;
                     }
                     sourceSamples.Add(sourceSample);
@@ -132,7 +142,7 @@ namespace KimodoBridge.Editor
                     if (!KimodoRetargetSamplingUtility.TryApplyBoneSampleToRetargetSkeleton(targetBones[frame], target, out error) ||
                         !KimodoRetargetSamplingUtility.TryCaptureSampleData(target, out MuscleSample targetSample, out error))
                     {
-                        error = $"Could not capture retargeted FlowHMR frame {frame} on the Timeline character Avatar: {error}";
+                        error = $"Could not capture retargeted KMB frame {frame} on the Timeline character Avatar: {error}";
                         return false;
                     }
                     samples.Add(targetSample);
@@ -146,6 +156,7 @@ namespace KimodoBridge.Editor
                     clip = null;
                     return false;
                 }
+                KimodoEditorClipUtility.ApplyMuscleClipSettings(clip);
                 assetPath = UnityEditor.AssetDatabase.GetAssetPath(clip);
                 UnityEditor.EditorUtility.SetDirty(clip);
                 KimodoEditorClipWritebackService.FlushWritebackAssets();
@@ -163,7 +174,8 @@ namespace KimodoBridge.Editor
             int sampleFrame,
             int frameCount,
             out int poseFrame,
-            out string error)
+            out string error,
+            bool requireHumanDetectionTrack = true)
         {
             poseFrame = 0;
             error = string.Empty;
@@ -175,6 +187,11 @@ namespace KimodoBridge.Editor
 
             if (!motion.HasHumanDetectionTrack)
             {
+                if (!requireHumanDetectionTrack)
+                {
+                    poseFrame = sampleFrame;
+                    return true;
+                }
                 error = "FlowHMR KMB is missing the required human_detection track.";
                 return false;
             }

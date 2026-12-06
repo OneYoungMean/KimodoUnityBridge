@@ -3,7 +3,8 @@
     "rootNamespace": "KimodoUnityBridge.Command.UnityCli",
     "references": [
         "GUID:65b07cf2426246578f02bb2b9c24854e",
-        "Unity.Pipeline"
+        "Unity.Pipeline",
+        "Unity.Pipeline.Attributes"
     ],
     "includePlatforms": [
         "Editor"

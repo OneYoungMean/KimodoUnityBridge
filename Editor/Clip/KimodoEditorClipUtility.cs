@@ -15,14 +15,33 @@ namespace KimodoBridge.Editor
 
             AnimationClipSettings settings = AnimationUtility.GetAnimationClipSettings(clip);
             settings.loopTime = false;
-            settings.keepOriginalOrientation = false;
+            // Bake Humanoid root orientation into the pose so the bound scene
+            // root does not rotate independently from the generated motion.
+            settings.keepOriginalOrientation = true;
             settings.keepOriginalPositionY = true;
             settings.loopBlendPositionXZ = true;
-            // Extract planar root translation and yaw from the Humanoid body motion.
+            // Planar root translation remains extracted independently.
             settings.keepOriginalPositionXZ = false;
             settings.heightFromFeet = true;
             //settings.loopBlendPositionY = true;
             AnimationUtility.SetAnimationClipSettings(clip, settings);
+        }
+
+        internal static void ApplyRootOrientationBakeSetting(AnimationClip clip)
+        {
+            if (clip == null || !clip.humanMotion)
+            {
+                return;
+            }
+
+            AnimationClipSettings settings = AnimationUtility.GetAnimationClipSettings(clip);
+            settings.keepOriginalOrientation = true;
+            AnimationUtility.SetAnimationClipSettings(clip, settings);
+            EditorUtility.SetDirty(clip);
+            if (!string.IsNullOrWhiteSpace(AssetDatabase.GetAssetPath(clip)))
+            {
+                AssetDatabase.SaveAssetIfDirty(clip);
+            }
         }
 
         internal static void ApplyLoopTime(AnimationClip clip, bool enabled)

@@ -33,6 +33,8 @@ namespace KimodoUnityBridge.Command
                 [AnimationAnalysisCommand] = AnimationAnalysis,
                 [ClipInspectCommand] = ClipInspect,
                 [ClipSettingsSetCommand] = ClipSettingsSet,
+                [ClipFromKmbCommand] = ClipFromKmb,
+                [ClipToKmbCommand] = ClipToKmb,
                 [PoseAnalysisCommand] = PoseAnalysis,
                 [RetargetAnimationCommand] = RetargetAnimation,
                 [GenerateAnimationCommand] = GenerateAnimationAsset,
@@ -144,6 +146,20 @@ namespace KimodoUnityBridge.Command
                     new[] { "Writes the selected AnimationClip asset settings and saves the serialized values." },
                     new[] { "Provide one or more supported settings; root_motion_enabled is the inverse of keep_original_position_xz." },
                     ClipInspectCommand),
+                ClipFromKmbCommand => CommandDocumentation(
+                    "Decode a KMB1 payload into a low-level Transform bone AnimationClip without invoking Humanoid retargeting.",
+                    new[] { "Provide exactly one KMB source: kmb_payload_base64 or kmb_path.", "Joint names and parent indices in the KMB define its Transform paths; model_name is optional metadata and does not select an Avatar or profile." },
+                    new[] { "Returns a bone Clip asset and KMB metadata. The Clip writes root translation and joint rotation curves; child bind positions remain unkeyed." },
+                    new[] { "Creates a generated bone AnimationClip. Any Humanoid muscle conversion remains an explicit separate retarget operation." },
+                    new[] { "This command does not run FlowHMR, solve HumanPose, or import a camera Timeline track; camera data remains in the KMB payload for server-side exchange." },
+                    SessionContextCommand, ClipInspectCommand, ClipToKmbCommand),
+                ClipToKmbCommand => CommandDocumentation(
+                    "Export the KMB1 payload retained by a Session animation for cloud or server transfer.",
+                    new[] { "Pass a Clip reference for a Session animation that retained its source KMB, such as a completed KMB-backed generation result.", "Set output_path only when a local .kmb file is also needed; the response always includes base64." },
+                    new[] { "Returns KMB1 base64, byte length, frame count, FPS, duration, and track-presence metadata." },
+                    new[] { "Reads the retained payload and optionally writes one .kmb file; it does not modify the Clip or Timeline." },
+                    new[] { "A standalone bone Clip created by clip.fromkmb is not a Session record; this command only exports KMB bytes retained by a Session animation." },
+                    SessionContextCommand, ClipFromKmbCommand),
                 PoseAnalysisCommand => CommandDocumentation(
                     "Preview point constraints for one scene character when pose inspection is useful; capture sampled Humanoid poses when graphics are available and measure world-space joints and effector target distances.",
                     new[] { "Pass the same point constraints array that will be sent to animation.generate when previewing those constraints. Every entry is previewed in isolation by default; combine=true renders all opaque pose previews together.", "Use transforms when additional scene objects should be framed with each pose." },
@@ -229,6 +245,7 @@ namespace KimodoUnityBridge.Command
                 InstallServerCommand or GetGenerationCommand or CancelGenerationCommand => new[] { "job_lifecycle" },
                 AnimationAnalysisCommand or PoseAnalysisCommand => new[] { "scene_references", "frame_coordinates", "evidence", "operation_scope" },
                 ClipInspectCommand or ClipSettingsSetCommand or SessionClearCommand => new[] { "operation_scope" },
+                ClipFromKmbCommand or ClipToKmbCommand => new[] { "scene_references", "operation_scope" },
                 RetargetAnimationCommand or PoseSetCommand => new[] { "scene_references", "operation_scope" },
                 GenerateAnimationCommand or GenerateRawCommand => new[] { "scene_references", "job_lifecycle", "frame_coordinates", "evidence", "operation_scope" },
                 PoseGetCommand => new[] { "scene_references", "frame_coordinates", "operation_scope" },
@@ -300,6 +317,8 @@ namespace KimodoUnityBridge.Command
                 PoseFromMediaCommand => new[] { "request_id", "status" },
                 AnimationAnalysisCommand => new[] { "analysis_schema_version", "clip", "pictures" },
                 ClipInspectCommand or ClipSettingsSetCommand => new[] { "clip", "path", "duration_seconds", "clip_frame_rate", "loop_time", "keep_original_position_xz", "keep_original_position_y", "keep_original_orientation", "root_motion_enabled", "root_motion_curves", "root_displacement_xz_m", "root_displacement_xz", "derived_speed_mps", "rig_type", "curve_count", "consumers" },
+                ClipFromKmbCommand => new[] { "clip", "asset_path", "source", "bone_clip", "kmb" },
+                ClipToKmbCommand => new[] { "clip", "source", "format", "model_name", "frame_count", "fps", "duration_seconds", "byte_length", "kmb_payload_base64", "output_path", "has_camera_track", "has_global_time_track", "has_human_detection_track" },
                 PoseAnalysisCommand => new[] { "image_status", "image_path", "width", "height", "combine", "constraints" },
                 RetargetAnimationCommand => new[] { "retargeted", "source_character", "character", "animation" },
                 GenerateAnimationCommand or GenerateRawCommand => new[] { "request_id", "status", "check", "warnings", "wait_seconds", "duration_seconds", "duration_frames_60", "locomotion" },
@@ -346,6 +365,7 @@ namespace KimodoUnityBridge.Command
                 case "name": case "asset_path": case "stage": case "started_at_utc": case "estimated_completion_utc":
                 case "backend_progress": case "analysis_schema_version":
                 case "source_type": case "skeleton": case "person": case "path": case "rig_type": case "output_format": case "kmb_payload_base64":
+                case "format": case "model_name": case "output_path":
                     return new JObject { ["type"] = "string" };
                 case "flowhmr_status": case "unity_import_status":
                     return new JObject { ["type"] = "string", ["enum"] = new JArray("pending", "running", "completed", "failed") };
@@ -373,7 +393,7 @@ namespace KimodoUnityBridge.Command
                 case "wait_seconds":
                     return new JObject { ["type"] = "number" };
                 case "kmb":
-                    return new JObject { ["type"] = "object" };
+                    return ObjectSchema("format", "model_name", "frame_count", "fps", "duration_seconds", "byte_length", "kmb_payload_base64", "output_path", "has_camera_track", "has_global_time_track", "has_human_detection_track");
                 case "kmb_attachments":
                     return ArraySchema("object");
                 case "frame_timestamps_seconds":
@@ -382,7 +402,8 @@ namespace KimodoUnityBridge.Command
                     return ArraySchema("integer");
                 case "human_detection_frame_range":
                     return NullableSchema(ArraySchema("integer"));
-                case "ok": case "retargeted": case "cleared": case "server_connected": case "canceled": case "target_alive":
+                case "ok": case "retargeted": case "cleared": case "server_connected": case "canceled": case "target_alive": case "bone_clip":
+                case "has_camera_track": case "has_global_time_track": case "has_human_detection_track":
                 case "recreated_on_next_command": case "scene_lighting": case "show_skybox": case "show_gizmos":
                     return new JObject { ["type"] = "boolean" };
                 case "manual":

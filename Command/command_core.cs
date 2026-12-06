@@ -28,6 +28,8 @@ namespace KimodoUnityBridge.Command
         public const string AnimationAnalysisCommand = "animation.analysis";
         public const string ClipInspectCommand = "clip.inspect";
         public const string ClipSettingsSetCommand = "clip.settings.set";
+        public const string ClipFromKmbCommand = "clip.fromkmb";
+        public const string ClipToKmbCommand = "clip.tokmb";
         public const string PoseFromMediaCommand = "pose.frommedia";
         public const string PoseAnalysisCommand = "pose.analysis";
         public const string RetargetAnimationCommand = "animation.retarget";
@@ -168,6 +170,17 @@ namespace KimodoUnityBridge.Command
                                 },
                                 ["minProperties"] = 1
                             }, true))),
+                    CommandDefinition(ClipFromKmbCommand,
+                        "Import a KMB1 Kimodo motion payload into a Humanoid Timeline Clip without running a mocap backend.",
+                        Properties(
+                            Optional("kmb_payload_base64", "string", "Base64-encoded KMB1 payload. Provide this or kmb_path, not both."),
+                            Optional("kmb_path", "string", "KMB1 file path, project-relative or absolute. Provide this or kmb_payload_base64, not both."),
+                            Optional("clip_name", "string", "Optional generated AnimationClip name."))),
+                    CommandDefinition(ClipToKmbCommand,
+                        "Export the KMB1 payload retained by a Session animation as base64, with an optional project file.",
+                        Properties(
+                            Required("clip", "string", "KMB-backed AnimationClip name, asset path, GUID, or GlobalObjectId."),
+                            Optional("output_path", "string", "Optional project-relative or absolute output .kmb path."))),
                     CommandDefinition(PoseAnalysisCommand,
                         "Preview one or more animation point constraints as Humanoid poses through the SceneView camera when graphics are available and return measured joint positions.",
                         PoseAnalysisInputSchema(

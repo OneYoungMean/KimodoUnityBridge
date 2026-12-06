@@ -19,7 +19,7 @@ namespace KimodoBridge.Editor.Tests
         };
 
         [Test]
-        public void ApplyMuscleClipSettings_ExtractsPlanarRootPositionAndHeading()
+        public void ApplyMuscleClipSettings_BakesRootOrientationIntoPose()
         {
             var clip = new AnimationClip();
             try
@@ -29,11 +29,128 @@ namespace KimodoBridge.Editor.Tests
                 AnimationClipSettings settings = AnimationUtility.GetAnimationClipSettings(clip);
                 Assert.That(settings.loopBlendPositionXZ, Is.True);
                 Assert.That(settings.keepOriginalPositionXZ, Is.False);
-                Assert.That(settings.keepOriginalOrientation, Is.False);
+                Assert.That(settings.keepOriginalOrientation, Is.True);
                 Assert.That(settings.keepOriginalPositionY, Is.True);
             }
             finally
             {
+                UnityEngine.Object.DestroyImmediate(clip);
+            }
+        }
+
+        [Test]
+        public void ApplyMuscleClipSettings_PreservesRootQuaternionTransportForHumanoidPose()
+        {
+            var clip = new AnimationClip { frameRate = 30f };
+            try
+            {
+                MuscleSample sample = CreateRootRotationSample(Quaternion.Euler(0f, 35f, 0f));
+                Assert.That(
+                    KimodoRetargetCoreUtility.WriteMuscleSampleToMuscleClip(
+                        new[] { sample }, clip, out string error),
+                    Is.True,
+                    error);
+
+                KimodoEditorClipUtility.ApplyMuscleClipSettings(clip);
+                AnimationClipSettings settings = AnimationUtility.GetAnimationClipSettings(clip);
+                Assert.That(settings.keepOriginalOrientation, Is.True);
+                Assert.That(settings.keepOriginalPositionXZ, Is.False,
+                    "Planar translation remains extracted independently of orientation baking.");
+                Assert.That(HasAnimatorCurve(clip, "RootQ.y"), Is.True,
+                    "RootQ carries the Humanoid body orientation used when the clip is evaluated.");
+                Assert.That(HasAnimatorCurve(clip, "RootT.x"), Is.True,
+                    "Root translation remains available for locomotion.");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(clip);
+            }
+        }
+
+        [Test]
+        public void ApplyMuscleClipSettings_KeepsAnimatorRootStillAndAppliesHeadingToHumanoidPose()
+        {
+            Assert.That(KimodoRuntimeAvatarSkeletonBuilder.TryLoadAvatarByModelName(
+                KimodoMotionModelProfiles.DefaultModelName, out Avatar avatar, out string avatarError),
+                Is.True, avatarError);
+
+            var clip = new AnimationClip { frameRate = 30f };
+            RetargetSkeleton skeleton = null;
+            KimodoRetargetClipSamplingUtility.ClipSamplingContext context = null;
+            AnimationClip comparisonClip = null;
+            RetargetSkeleton comparisonSkeleton = null;
+            KimodoRetargetClipSamplingUtility.ClipSamplingContext comparisonContext = null;
+            try
+            {
+                Quaternion heading = Quaternion.Euler(0f, 35f, 0f);
+                var samples = new[]
+                {
+                    CreateRootRotationSample(heading),
+                    CreateRootRotationSample(heading)
+                };
+                Assert.That(
+                    KimodoRetargetCoreUtility.WriteMuscleSampleToMuscleClip(samples, clip, out string error),
+                    Is.True,
+                    error);
+                KimodoEditorClipUtility.ApplyMuscleClipSettings(clip);
+
+                Assert.That(KimodoRetargetAvatarUtility.TryBuildRetargetSkeleton(
+                    avatar, "BakeRootOrientationPlaybackTest", out skeleton, out error), Is.True, error);
+                Transform root = skeleton.root.transform;
+                Transform hips = skeleton.animator.GetBoneTransform(HumanBodyBones.Hips);
+                Assert.That(hips, Is.Not.Null);
+                Quaternion rootBefore = root.localRotation;
+                Quaternion hipsBefore = hips.rotation;
+
+                Assert.That(KimodoRetargetClipSamplingUtility.TryBuildClipSamplingContext(
+                    clip,
+                    skeleton,
+                    "BakeRootOrientationPlaybackTest",
+                    KimodoRetargetClipSamplingUtility.ClipSamplingMode.Humanoid,
+                    out context,
+                    out error,
+                    applyMotionXToDelta: true), Is.True, error);
+                Assert.That(KimodoRetargetClipSamplingUtility.TryEvaluateClipSamplingContext(
+                    context, 1f / 30f, out error), Is.True, error);
+
+                Assert.That(Quaternion.Angle(rootBefore, root.localRotation), Is.LessThan(1f),
+                    "Baked orientation must not rotate the Animator root.");
+                Assert.That(Quaternion.Angle(hipsBefore, hips.rotation), Is.GreaterThan(20f),
+                    "The Humanoid body pose must retain the generated heading.");
+
+                comparisonClip = new AnimationClip { frameRate = 30f };
+                Assert.That(KimodoRetargetCoreUtility.WriteMuscleSampleToMuscleClip(
+                    samples, comparisonClip, out error), Is.True, error);
+                AnimationClipSettings comparisonSettings = AnimationUtility.GetAnimationClipSettings(comparisonClip);
+                comparisonSettings.keepOriginalOrientation = false;
+                AnimationUtility.SetAnimationClipSettings(comparisonClip, comparisonSettings);
+                Assert.That(KimodoRetargetAvatarUtility.TryBuildRetargetSkeleton(
+                    avatar, "RootOrientationComparison", out comparisonSkeleton, out error), Is.True, error);
+                Transform comparisonRoot = comparisonSkeleton.root.transform;
+                Quaternion comparisonRootBefore = comparisonRoot.localRotation;
+                Assert.That(KimodoRetargetClipSamplingUtility.TryBuildClipSamplingContext(
+                    comparisonClip,
+                    comparisonSkeleton,
+                    "RootOrientationComparison",
+                    KimodoRetargetClipSamplingUtility.ClipSamplingMode.Humanoid,
+                    out comparisonContext,
+                    out error,
+                    applyMotionXToDelta: true), Is.True, error);
+                Assert.That(KimodoRetargetClipSamplingUtility.TryEvaluateClipSamplingContext(
+                    comparisonContext, 1f / 30f, out error), Is.True, error);
+                Assert.That(Quaternion.Angle(comparisonRootBefore, comparisonRoot.localRotation), Is.GreaterThan(20f),
+                    "Without Bake Into Pose, the Humanoid evaluator extracts heading onto the Animator root.");
+            }
+            finally
+            {
+                context?.Dispose();
+                skeleton?.Dispose();
+                comparisonContext?.Dispose();
+                comparisonSkeleton?.Dispose();
+                if (comparisonClip != null)
+                {
+                    UnityEngine.Object.DestroyImmediate(comparisonClip);
+                }
                 UnityEngine.Object.DestroyImmediate(clip);
             }
         }
@@ -320,6 +437,66 @@ namespace KimodoBridge.Editor.Tests
             {
                 UnityEngine.Object.DestroyImmediate(clip);
             }
+        }
+
+        [Test]
+        public void WriteBoneClip_UsesNonUniformKmbTimesAndHoldsFinalPoseToDuration()
+        {
+            var clip = new AnimationClip { frameRate = 30f };
+            try
+            {
+                string[] names = { "Hips", "Hips/Spine" };
+                var samples = new List<BoneSample>
+                {
+                    CreateBoneSample(names, 1f, Quaternion.identity),
+                    CreateBoneSample(names, 2f, Quaternion.Euler(0f, 20f, 0f))
+                };
+                float[] frameTimes = { 0.25f, 0.9f };
+                const float duration = 1.1f;
+
+                Assert.That(
+                    KimodoRetargetClipWriter.WriteBoneCurves(
+                        samples, frameTimes, duration, clip, out string error, includeChildPositions: false),
+                    Is.True,
+                    error);
+
+                AnimationCurve rootX = AnimationUtility.GetEditorCurve(
+                    clip,
+                    EditorCurveBinding.FloatCurve(string.Empty, typeof(Transform), "m_LocalPosition.x"));
+                Assert.That(rootX, Is.Not.Null);
+                Assert.That(rootX.keys.Length, Is.EqualTo(4));
+                Assert.That(rootX.keys[0].time, Is.EqualTo(0f).Within(1e-5f));
+                Assert.That(rootX.keys[1].time, Is.EqualTo(frameTimes[0]).Within(1e-5f));
+                Assert.That(rootX.keys[2].time, Is.EqualTo(frameTimes[1]).Within(1e-5f));
+                Assert.That(rootX.keys[3].time, Is.EqualTo(duration).Within(1e-5f));
+                Assert.That(rootX.keys[3].value, Is.EqualTo(2f).Within(1e-5f));
+
+                AnimationCurve rootY = AnimationUtility.GetEditorCurve(
+                    clip,
+                    EditorCurveBinding.FloatCurve(string.Empty, typeof(Transform), "m_LocalPosition.y"));
+                Assert.That(rootY, Is.Not.Null);
+                AnimationCurve childPosition = AnimationUtility.GetEditorCurve(
+                    clip,
+                    EditorCurveBinding.FloatCurve("Hips/Spine", typeof(Transform), "m_LocalPosition.y"));
+                Assert.That(childPosition, Is.Null, "KMB does not encode static child bind offsets.");
+                Assert.That(AnimationUtility.GetEditorCurve(
+                    clip,
+                    EditorCurveBinding.FloatCurve("Hips/Spine", typeof(Transform), "m_LocalRotation.y")), Is.Not.Null);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(clip);
+            }
+        }
+
+        private static BoneSample CreateBoneSample(string[] names, float rootX, Quaternion spineRotation)
+        {
+            return new BoneSample
+            {
+                boneNames = names,
+                localPositions = new[] { new Vector3(rootX, 0f, 0f), new Vector3(0f, 1f, 0f) },
+                localRotations = new[] { Quaternion.identity, spineRotation }
+            };
         }
 
         private static MuscleSample CreateRootRotationSample(Quaternion rootRotation)

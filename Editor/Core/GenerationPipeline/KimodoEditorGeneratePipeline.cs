@@ -272,6 +272,9 @@ namespace KimodoBridge.Editor
             AnimationClip rawBoneClip)
         {
             KimodoEditorClipWritebackService.FlushWritebackAssets();
+            // Generated Humanoid root heading belongs in the pose; extracting it
+            // onto the bound scene root makes the character rotate independently.
+            KimodoEditorClipUtility.ApplyRootOrientationBakeSetting(request.TargetClip);
             if (rawBoneClip != null && string.IsNullOrWhiteSpace(AssetDatabase.GetAssetPath(rawBoneClip)))
             {
                 UnityEngine.Object.DestroyImmediate(rawBoneClip);

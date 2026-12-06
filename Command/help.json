@@ -1634,6 +1634,333 @@
       ]
     },
     {
+      "name": "clip.fromkmb",
+      "description": "Import a KMB1 Kimodo motion payload into a Humanoid Timeline Clip without running a mocap backend.",
+      "documentation": {
+        "when_to_use": "Decode a KMB1 payload into a low-level Transform bone AnimationClip without invoking Humanoid retargeting.",
+        "behavior": [
+          "Provide exactly one KMB source: kmb_payload_base64 or kmb_path.",
+          "Joint names and parent indices in the KMB define its Transform paths; model_name is optional metadata and does not select an Avatar or profile."
+        ],
+        "result_notes": [
+          "Returns a bone Clip asset and KMB metadata. The Clip writes root translation and joint rotation curves; child bind positions remain unkeyed."
+        ],
+        "scene_effects": [
+          "Creates a generated bone AnimationClip. Any Humanoid muscle conversion remains an explicit separate retarget operation."
+        ],
+        "limits": [
+          "This command does not run FlowHMR, solve HumanPose, or import a camera Timeline track; camera data remains in the KMB payload for server-side exchange."
+        ],
+        "shared_rule_refs": [
+          "scene_references",
+          "operation_scope"
+        ],
+        "related_commands": [
+          "session.context",
+          "clip.inspect",
+          "clip.tokmb"
+        ]
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "kmb_payload_base64": {
+            "type": "string",
+            "description": "Base64-encoded KMB1 payload. Provide this or kmb_path, not both."
+          },
+          "kmb_path": {
+            "type": "string",
+            "description": "KMB1 file path, project-relative or absolute. Provide this or kmb_payload_base64, not both."
+          },
+          "clip_name": {
+            "type": "string",
+            "description": "Optional generated AnimationClip name."
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "description": "Command responses keep domain fields at the top level. Success uses ok=true; command errors use ok=false and an error object. Async job failures are reported by status with an error object.",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "error": {
+            "description": "Optional command error. Command errors use {code, message, details?}; asynchronous job failures include this object while the poll command itself succeeds.",
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "details": {
+                "type": "object"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": true
+          },
+          "clip": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "character": {
+                "type": "string"
+              },
+              "asset_path": {
+                "type": "string"
+              },
+              "start_timeline_frame_60": {
+                "type": "integer"
+              },
+              "end_timeline_frame_60_exclusive": {
+                "type": "integer"
+              }
+            },
+            "additionalProperties": true
+          },
+          "asset_path": {
+            "type": "string"
+          },
+          "source": {
+            "type": "object",
+            "properties": {
+              "character": {
+                "type": "string"
+              },
+              "frame": {
+                "type": "integer"
+              },
+              "constraint": {
+                "type": "object"
+              }
+            },
+            "additionalProperties": true
+          },
+          "bone_clip": {
+            "type": "boolean"
+          },
+          "kmb": {
+            "type": "object",
+            "properties": {
+              "format": {
+                "type": "object"
+              },
+              "model_name": {
+                "type": "object"
+              },
+              "frame_count": {
+                "type": "integer"
+              },
+              "fps": {
+                "type": "number"
+              },
+              "duration_seconds": {
+                "type": "object"
+              },
+              "byte_length": {
+                "type": "object"
+              },
+              "kmb_payload_base64": {
+                "type": "object"
+              },
+              "output_path": {
+                "type": "object"
+              },
+              "has_camera_track": {
+                "type": "object"
+              },
+              "has_global_time_track": {
+                "type": "object"
+              },
+              "has_human_detection_track": {
+                "type": "object"
+              }
+            },
+            "additionalProperties": true
+          }
+        },
+        "required": [
+          "ok"
+        ],
+        "additionalProperties": true
+      },
+      "examples": [
+        {
+          "description": "Decode a KMB1 motion payload into a source-rig bone Clip.",
+          "arguments": {
+            "kmb_path": "C:/data/motion.kmb",
+            "clip_name": "ImportedBoneMotion"
+          }
+        }
+      ]
+    },
+    {
+      "name": "clip.tokmb",
+      "description": "Export the KMB1 payload retained by a Session animation as base64, with an optional project file.",
+      "documentation": {
+        "when_to_use": "Export the KMB1 payload retained by a Session animation for cloud or server transfer.",
+        "behavior": [
+          "Pass a Clip reference for a Session animation that retained its source KMB, such as a completed KMB-backed generation result.",
+          "Set output_path only when a local .kmb file is also needed; the response always includes base64."
+        ],
+        "result_notes": [
+          "Returns KMB1 base64, byte length, frame count, FPS, duration, and track-presence metadata."
+        ],
+        "scene_effects": [
+          "Reads the retained payload and optionally writes one .kmb file; it does not modify the Clip or Timeline."
+        ],
+        "limits": [
+          "A standalone bone Clip created by clip.fromkmb is not a Session record; this command only exports KMB bytes retained by a Session animation."
+        ],
+        "shared_rule_refs": [
+          "scene_references",
+          "operation_scope"
+        ],
+        "related_commands": [
+          "session.context",
+          "clip.fromkmb"
+        ]
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "clip": {
+            "type": "string",
+            "description": "KMB-backed AnimationClip name, asset path, GUID, or GlobalObjectId."
+          },
+          "output_path": {
+            "type": "string",
+            "description": "Optional project-relative or absolute output .kmb path."
+          }
+        },
+        "required": [
+          "clip"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "description": "Command responses keep domain fields at the top level. Success uses ok=true; command errors use ok=false and an error object. Async job failures are reported by status with an error object.",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "error": {
+            "description": "Optional command error. Command errors use {code, message, details?}; asynchronous job failures include this object while the poll command itself succeeds.",
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "details": {
+                "type": "object"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": true
+          },
+          "clip": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "character": {
+                "type": "string"
+              },
+              "asset_path": {
+                "type": "string"
+              },
+              "start_timeline_frame_60": {
+                "type": "integer"
+              },
+              "end_timeline_frame_60_exclusive": {
+                "type": "integer"
+              }
+            },
+            "additionalProperties": true
+          },
+          "source": {
+            "type": "object",
+            "properties": {
+              "character": {
+                "type": "string"
+              },
+              "frame": {
+                "type": "integer"
+              },
+              "constraint": {
+                "type": "object"
+              }
+            },
+            "additionalProperties": true
+          },
+          "format": {
+            "type": "string"
+          },
+          "model_name": {
+            "type": "string"
+          },
+          "frame_count": {
+            "type": "integer"
+          },
+          "fps": {
+            "type": "number"
+          },
+          "duration_seconds": {
+            "type": "number"
+          },
+          "byte_length": {
+            "type": "integer"
+          },
+          "kmb_payload_base64": {
+            "type": "string"
+          },
+          "output_path": {
+            "type": "string"
+          },
+          "has_camera_track": {
+            "type": "boolean"
+          },
+          "has_global_time_track": {
+            "type": "boolean"
+          },
+          "has_human_detection_track": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok"
+        ],
+        "additionalProperties": true
+      },
+      "examples": [
+        {
+          "description": "Export the retained KMB1 payload from an imported or KMB-backed Clip.",
+          "arguments": {
+            "clip": "<clip>",
+            "output_path": "C:/data/motion.kmb"
+          }
+        }
+      ]
+    },
+    {
       "name": "pose.analysis",
       "description": "Preview one or more animation point constraints as Humanoid poses through the SceneView camera when graphics are available and return measured joint positions.",
       "documentation": {
@@ -3996,7 +4323,43 @@
             "type": "string"
           },
           "kmb": {
-            "type": "object"
+            "type": "object",
+            "properties": {
+              "format": {
+                "type": "object"
+              },
+              "model_name": {
+                "type": "object"
+              },
+              "frame_count": {
+                "type": "integer"
+              },
+              "fps": {
+                "type": "number"
+              },
+              "duration_seconds": {
+                "type": "object"
+              },
+              "byte_length": {
+                "type": "object"
+              },
+              "kmb_payload_base64": {
+                "type": "object"
+              },
+              "output_path": {
+                "type": "object"
+              },
+              "has_camera_track": {
+                "type": "object"
+              },
+              "has_global_time_track": {
+                "type": "object"
+              },
+              "has_human_detection_track": {
+                "type": "object"
+              }
+            },
+            "additionalProperties": true
           },
           "kmb_attachments": {
             "type": "array",

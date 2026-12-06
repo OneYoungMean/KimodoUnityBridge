@@ -22,6 +22,7 @@ namespace KimodoBridge
         internal Vector2[] cameraLensShifts;
         internal readonly float[] globalTimeSeconds;
         internal readonly byte[] humanDetection;
+        private readonly string modelName;
 
         internal KimodoRawMotionData(
             int frameCount,
@@ -38,7 +39,8 @@ namespace KimodoBridge
             float[] cameraFovY = null,
             Vector2[] cameraLensShifts = null,
             float[] globalTimeSeconds = null,
-            byte[] humanDetection = null)
+            byte[] humanDetection = null,
+            string modelName = null)
         {
             FrameCount = frameCount;
             JointCount = jointCount;
@@ -61,6 +63,7 @@ namespace KimodoBridge
             this.humanDetection = humanDetection != null && humanDetection.Length == frameCount
                 ? humanDetection
                 : Array.Empty<byte>();
+            this.modelName = modelName ?? string.Empty;
         }
 
         public int FrameCount { get; }
@@ -74,6 +77,7 @@ namespace KimodoBridge
             : FrameCount > 1 ? (FrameCount - 1) / FrameRate : 0f;
         public int RootJointIndex => rootJointIndex;
         public IReadOnlyList<string> JointNames => jointNames;
+        public string ModelName => modelName;
         public bool HasFootContacts => footContacts.Length >= FrameCount * KimodoFootContactTrackUtility.ChannelCount;
         public bool HasGlobalTimeTrack => globalTimeSeconds.Length == FrameCount;
         public bool HasHumanDetectionTrack => humanDetection.Length == FrameCount;
@@ -686,17 +690,23 @@ namespace KimodoBridge
                 return false;
             }
 
-            string[] jointNames = new string[jointCount];
-            for (int i = 0; i < jointCount; i++)
+            if (packet.JointNamesLength != jointCount || packet.JointParentsLength != jointCount)
             {
-                string name = i < packet.JointNamesLength ? packet.JointNames(i) : null;
-                jointNames[i] = string.IsNullOrWhiteSpace(name) ? $"joint_{i}" : name;
+                error = $"FlatBuffer joint metadata does not match num_joints. Expected {jointCount} names and parents, got {packet.JointNamesLength} names and {packet.JointParentsLength} parents.";
+                return false;
             }
 
+            string[] jointNames = new string[jointCount];
             int[] jointParents = new int[jointCount];
             for (int i = 0; i < jointCount; i++)
             {
-                jointParents[i] = i < packet.JointParentsLength ? packet.JointParents(i) : (i == 0 ? -1 : i - 1);
+                jointNames[i] = packet.JointNames(i);
+                if (string.IsNullOrWhiteSpace(jointNames[i]))
+                {
+                    error = $"FlatBuffer joint name at index {i} is empty.";
+                    return false;
+                }
+                jointParents[i] = packet.JointParents(i);
             }
 
             float[] rootPositionScalars = packet.GetRootPositionsArray();
@@ -864,7 +874,8 @@ namespace KimodoBridge
                 cameraFovY,
                 cameraLensShifts,
                 globalTimeSeconds,
-                humanDetection);
+                humanDetection,
+                packet.ModelName);
             return true;
         }
 
