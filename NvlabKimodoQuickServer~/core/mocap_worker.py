@@ -354,7 +354,7 @@ def analyze(kind: str, media: Path, flowhmr_root: Path, checkpoint: Path,
                    "--ckpt", str(checkpoint), "--device", device,
                    "--assets-root", str(assets_root),
                    "--vggt_interval", str(vggt_interval),
-                   "--sam_chunk_size", str(sam_chunk_size), "--skeleton-only"]
+                   "--sam_chunk_size", str(sam_chunk_size)]
         if static_camera:
             command.append("--static_camera")
         completed = subprocess.run(command, cwd=str(flowhmr_root), env=environment, capture_output=True, text=True, check=False)
@@ -367,8 +367,7 @@ def analyze(kind: str, media: Path, flowhmr_root: Path, checkpoint: Path,
                          "--ckpt", str(checkpoint), "--device", device,
                          "--assets-root", str(assets_root),
                          "--vggt_interval", str(CONSERVATIVE_FLOWHMR_OPTIONS.vggt_interval),
-                         "--sam_chunk_size", str(CONSERVATIVE_FLOWHMR_OPTIONS.sam_chunk_size),
-                         "--skeleton-only"]
+                         "--sam_chunk_size", str(CONSERVATIVE_FLOWHMR_OPTIONS.sam_chunk_size)]
                 if not enable_camera:
                     retry.append("--static_camera")
                 completed = subprocess.run(retry, cwd=str(flowhmr_root), env=environment, capture_output=True, text=True, check=False)
@@ -381,8 +380,7 @@ def analyze(kind: str, media: Path, flowhmr_root: Path, checkpoint: Path,
                                  "--ckpt", str(checkpoint), "--device", "cpu",
                                  "--assets-root", str(assets_root),
                                  "--vggt_interval", str(CONSERVATIVE_FLOWHMR_OPTIONS.vggt_interval),
-                                 "--sam_chunk_size", str(CONSERVATIVE_FLOWHMR_OPTIONS.sam_chunk_size),
-                                 "--skeleton-only"]
+                                 "--sam_chunk_size", str(CONSERVATIVE_FLOWHMR_OPTIONS.sam_chunk_size)]
                     if not enable_camera:
                         cpu_retry.append("--static_camera")
                     completed = subprocess.run(cpu_retry, cwd=str(flowhmr_root), env=environment, capture_output=True, text=True, check=False)

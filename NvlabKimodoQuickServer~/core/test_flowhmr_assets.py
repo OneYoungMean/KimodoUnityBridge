@@ -23,7 +23,7 @@ class FlowHmrAssetTests(unittest.TestCase):
         (source / 'checkpoints' / 'flowhmr_latest' / 'flowhmr_latest.ckpt').write_bytes(b'ckpt')
         (source / 'checkpoints' / 'flowhmr_latest' / 'config.yml').write_text('model: test', encoding='utf-8')
         (source / 'ckpts' / 'yolox' / 'yolox_l.pth').write_bytes(b'yolox')
-        for relative in flowhmr_assets.FLOWHMR_BUNDLED_FILES + flowhmr_assets.FLOWHMR_GATED_FILES:
+        for relative in flowhmr_assets.FLOWHMR_GATED_FILES:
             path = source / relative
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(b'asset')
@@ -167,44 +167,28 @@ class FlowHmrAssetTests(unittest.TestCase):
             )
             self.assertTrue(all((source / relative).is_file() for relative, *_ in flowhmr_assets.GATED_REPOSITORIES))
 
-    def test_smplh_skeleton_asset_is_joint_only_float32(self):
-        with tempfile.TemporaryDirectory() as temp:
-            root = Path(temp) / 'vendor' / 'FlowHMR'
-            source = root / 'assets' / 'body_models' / 'smplh' / 'neutral'
-            source.mkdir(parents=True)
-            vertices = 12
-            joints = 4
-            betas = 3
-            np.savez(
-                source / 'model.npz',
-                J_regressor=np.ones((joints, vertices), dtype=np.float64),
-                shapedirs=np.ones((vertices, 3, betas), dtype=np.float64),
-                v_template=np.ones((vertices, 3), dtype=np.float64),
-                kintree_table=np.array([[0, 0, 1, 2], [0, 0, 1, 2]], dtype=np.int64),
-                posedirs=np.zeros((vertices, 3, 9), dtype=np.float64),
-                weights=np.zeros((vertices, joints), dtype=np.float64),
-                f=np.zeros((1, 3), dtype=np.int64),
-            )
-            flowhmr_assets._ensure_smplh_skeleton_asset(root)
-            target = source / 'model_skeleton.npz'
-            with np.load(target) as compact:
-                self.assertEqual(set(compact.files), {'J_template', 'J_shapedirs', 'kintree_table', 'compact_format'})
-                self.assertEqual(compact['J_template'].dtype, np.float32)
-                self.assertEqual(compact['J_shapedirs'].dtype, np.float32)
-                self.assertLess(target.stat().st_size, 30 * 1024 * 1024)
-
-    def test_skeleton_only_assets_do_not_require_full_mesh_or_mesh_regressor(self):
+    def test_joint_only_asset_is_required_and_full_model_is_ignored(self):
         with tempfile.TemporaryDirectory() as temp:
             source = self._complete_local_tree(Path(temp))
-            full_model = source / flowhmr_assets.SMPLH_MODEL
+            full_model = source / 'assets/body_models/smplh/neutral/model.npz'
             full_model.write_bytes(b'full model')
             compact = source / flowhmr_assets.SMPLH_SKELETON_MODEL
             compact.write_bytes(b'compact model')
-            (source / flowhmr_assets.FLOWHMR_BUNDLED_FILES[0]).unlink()
             with patch.object(flowhmr_assets, '_download_snapshot') as download:
-                result = flowhmr_assets.ensure_flowhmr_assets(source, skeleton_only=True)
+                result = flowhmr_assets.ensure_flowhmr_assets(source)
             self.assertEqual(result.name, 'flowhmr_latest.ckpt')
             download.assert_not_called()
+
+    def test_full_model_does_not_fallback_when_joint_only_asset_is_missing(self):
+        with tempfile.TemporaryDirectory() as temp:
+            source = self._complete_local_tree(Path(temp))
+            (source / flowhmr_assets.SMPLH_SKELETON_MODEL).unlink()
+            (source / 'assets/body_models/smplh/neutral/model.npz').write_bytes(b'full model')
+            with patch.object(flowhmr_assets, '_download_snapshot', side_effect=RuntimeError('offline')):
+                with self.assertRaisesRegex(
+                        RuntimeError,
+                        'model_skeleton.npz'):
+                    flowhmr_assets.ensure_flowhmr_assets(source)
 
     def test_model_files_are_resolved_under_models_flowhmr(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -214,19 +198,17 @@ class FlowHmrAssetTests(unittest.TestCase):
             source.mkdir(parents=True)
             (source / 'run_v2m_demo_generation.py').write_text('', encoding='utf-8')
             (source / 'assets' / 'body_models').mkdir(parents=True)
-            (source / flowhmr_assets.FLOWHMR_BUNDLED_FILES[0]).write_bytes(b'bundled')
             for relative in (
                 'checkpoints/flowhmr_latest/flowhmr_latest.ckpt',
                 'checkpoints/flowhmr_latest/config.yml',
                 'ckpts/yolox/yolox_l.pth',
-            ) + flowhmr_assets.FLOWHMR_SKELETON_GATED_FILES:
+            ) + flowhmr_assets.FLOWHMR_GATED_FILES:
                 target = models / relative
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_bytes(b'asset')
             with patch.object(flowhmr_assets, '_download_snapshot') as download:
-                result = flowhmr_assets.ensure_flowhmr_assets(source, skeleton_only=True, model_root=models)
+                result = flowhmr_assets.ensure_flowhmr_assets(source, model_root=models)
             self.assertEqual(result, (models / 'checkpoints/flowhmr_latest/flowhmr_latest.ckpt').resolve())
-            self.assertTrue((models / flowhmr_assets.FLOWHMR_BUNDLED_FILES[0]).is_file())
             self.assertFalse((source / 'checkpoints').exists())
             download.assert_not_called()
 

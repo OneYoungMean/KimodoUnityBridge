@@ -21,19 +21,10 @@ VGGT_MODELSCOPE_REPOSITORY = os.environ.get("KIMODO_FLOWHMR_VGGT_MODELSCOPE_REPO
 SAM3D_MODELSCOPE_REPOSITORY = os.environ.get(
     "KIMODO_FLOWHMR_SAM3D_MODELSCOPE_REPOSITORY", "facebook/sam-3d-body-dinov3"
 ).strip()
-SMPLH_MODEL = "assets/body_models/smplh/neutral/model.npz"
 SMPLH_SKELETON_MODEL = "assets/body_models/smplh/neutral/model_skeleton.npz"
 FLOWHMR_CHECKPOINT_REPOSITORY_DIR = "checkpoints/flowhmr-0.46B/flowhmr_latest"
 
-FLOWHMR_BUNDLED_FILES = ("assets/body_models/smpl_neutral_J_regressor.pt",)
 FLOWHMR_GATED_FILES = (
-    "ckpts/vggt-omega/vggt_omega_1b_512.pt",
-    "ckpts/sam-3d-body-dinov3/model.ckpt",
-    "ckpts/sam-3d-body-dinov3/model_config.yaml",
-    "ckpts/sam-3d-body-dinov3/assets/mhr_model.pt",
-    SMPLH_MODEL,
-)
-FLOWHMR_SKELETON_GATED_FILES = (
     "ckpts/vggt-omega/vggt_omega_1b_512.pt",
     "ckpts/sam-3d-body-dinov3/model.ckpt",
     "ckpts/sam-3d-body-dinov3/model_config.yaml",
@@ -122,80 +113,30 @@ def _missing(root: Path, paths: Iterable[str]) -> list[str]:
     return [relative for relative in paths if not (root / relative).is_file()]
 
 
-def _ensure_smplh_skeleton_asset(root: Path, source_root: Path | None = None) -> None:
-    """Derive the joint-only SMPL-H data used by motion inference."""
-    target = root / SMPLH_SKELETON_MODEL
-    if target.is_file():
-        return
-    source = root / SMPLH_MODEL
-    if not source.is_file() and source_root is not None:
-        source = source_root / SMPLH_MODEL
-    if not source.is_file():
-        return
-
-    import numpy as np
-
-    with np.load(source, allow_pickle=False) as model:
-        required = ("J_regressor", "shapedirs", "v_template", "kintree_table")
-        missing = [name for name in required if name not in model]
-        if missing:
-            raise RuntimeError(f"SMPL-H source model is missing fields: {', '.join(missing)}")
-        regressor = np.asarray(model["J_regressor"], dtype=np.float32)
-        shapedirs = np.asarray(model["shapedirs"], dtype=np.float32)
-        template = np.asarray(model["v_template"], dtype=np.float32)
-        kintree = np.asarray(model["kintree_table"])
-        if (regressor.ndim != 2 or template.ndim != 2 or template.shape[1] != 3 or
-                shapedirs.ndim != 3 or shapedirs.shape[:2] != template.shape or
-                regressor.shape[1] != template.shape[0] or kintree.ndim != 2):
-            raise RuntimeError("SMPL-H source model has incompatible skeleton fields.")
-
-        compact = {
-            "J_template": regressor @ template,
-            "J_shapedirs": np.einsum("jv,vdb->jdb", regressor, shapedirs),
-            "kintree_table": kintree,
-            "compact_format": np.array(1, dtype=np.uint8),
-        }
-        for name in ("hands_meanl", "hands_meanr"):
-            if name in model:
-                compact[name] = np.asarray(model[name], dtype=np.float32)
-
-    target.parent.mkdir(parents=True, exist_ok=True)
-    if not target.exists():
-        np.savez_compressed(target, **compact)
-
-
 def _licensed_assets_error(root: Path, missing: list[str]) -> RuntimeError:
-    model_note = ""
-    if SMPLH_SKELETON_MODEL in missing:
-        model_note = (
-            f" The joint-only file is generated locally from the licensed full SMPL-H neutral model; "
-            f"place that source at {root / SMPLH_MODEL} and run setup again."
-        )
     return RuntimeError(
         "FlowHMR needs licensed/local assets that KimodoBridge will not redistribute or download without "
         "access: " + ", ".join(missing) + ". Request access to VGGT-Omega and SAM 3D Body at "
         "https://huggingface.co/facebook/VGGT-Omega and "
-        "https://huggingface.co/facebook/sam-3d-body-dinov3; obtain the SMPL-H neutral model from "
-        "https://mano.is.tue.mpg.de/. Place each missing model at its required path under "
-        f"{root}.{model_note}"
+        "https://huggingface.co/facebook/sam-3d-body-dinov3 and obtain the licensed joint-only SMPL-H "
+        "skeleton asset from your authorized source. Place each missing file at its required path under "
+        f"{root}."
     )
 
 
 def ensure_flowhmr_assets(root: Path, checkpoint: str | None = None,
-                          skeleton_only: bool = False, model_root: Path | None = None) -> Path:
-    """Prepare public snapshots and validate local/bundled licensed assets."""
+                          model_root: Path | None = None) -> Path:
+    """Prepare FlowHMR assets for joint-only inference; no mesh model fallback is supported."""
     root = root.resolve()
     model_root = (model_root or root).resolve()
     ensure_flowhmr_source(root)
-    for relative in FLOWHMR_BUNDLED_FILES + (SMPLH_SKELETON_MODEL,):
+    for relative in (SMPLH_SKELETON_MODEL,):
         source = root / relative
         target = model_root / relative
         if not target.is_file() and source.is_file():
             target.parent.mkdir(parents=True, exist_ok=True)
             import shutil
             shutil.copy2(source, target)
-    if skeleton_only:
-        _ensure_smplh_skeleton_asset(model_root, source_root=root)
     checkpoint_value = checkpoint or os.environ.get("KIMODO_FLOWHMR_CHECKPOINT", "").strip()
     ckpt = Path(checkpoint_value).expanduser() if checkpoint_value else Path("checkpoints/flowhmr_latest/flowhmr_latest.ckpt")
     if not ckpt.is_absolute():
@@ -235,9 +176,6 @@ def ensure_flowhmr_assets(root: Path, checkpoint: str | None = None,
             "and ensure it contains yolox_l.pth."
         )
 
-    bundled = _missing(model_root, () if skeleton_only else FLOWHMR_BUNDLED_FILES)
-    if bundled:
-        raise RuntimeError("FlowHMR package is incomplete; bundled files are missing: " + ", ".join(bundled))
     # For gated HF assets, only try an explicitly configured ModelScope mirror.
     # Never use a user's HF token implicitly; failure becomes a manual-download
     # instruction below.
@@ -281,8 +219,7 @@ def ensure_flowhmr_assets(root: Path, checkpoint: str | None = None,
                 # every missing file and the exact manual preparation locations.
                 pass
 
-    gated_paths = FLOWHMR_SKELETON_GATED_FILES if skeleton_only else FLOWHMR_GATED_FILES
-    gated = _missing(model_root, gated_paths)
+    gated = _missing(model_root, FLOWHMR_GATED_FILES)
     if gated:
         raise _licensed_assets_error(model_root, gated)
     return ckpt

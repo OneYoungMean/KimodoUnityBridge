@@ -92,7 +92,7 @@ def analyze_media(kind: str, media_path: str, person: str | None = None,
     runtime_root = Path(__file__).resolve().parents[1]
     flowhmr_root = Path(os.environ.get("KIMODO_FLOWHMR_ROOT") or runtime_root / "vendor" / "FlowHMR").expanduser().resolve()
     flowhmr_models = Path(os.environ.get("KIMODO_FLOWHMR_MODELS_ROOT") or runtime_root / "models" / "FlowHMR").expanduser().resolve()
-    checkpoint = ensure_flowhmr_assets(flowhmr_root, skeleton_only=True, model_root=flowhmr_models)
+    checkpoint = ensure_flowhmr_assets(flowhmr_root, model_root=flowhmr_models)
     configured_python = os.environ.get("KIMODO_FLOWHMR_PYTHON", "").strip()
     current_python = Path(sys.executable).expanduser().resolve()
     if configured_python:

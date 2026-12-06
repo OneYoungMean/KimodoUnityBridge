@@ -32,8 +32,6 @@ REQUIRED_FILES = [
     "ckpts/sam-3d-body-dinov3/model_config.yaml",
     "ckpts/sam-3d-body-dinov3/assets/mhr_model.pt",
 ]
-J_REGRESSOR_FILE = "assets/body_models/smpl_neutral_J_regressor.pt"
-FULL_SMPLH_MODEL = "assets/body_models/smplh/neutral/model.npz"
 SKELETON_SMPLH_MODEL = "assets/body_models/smplh/neutral/model_skeleton.npz"
 
 
@@ -52,11 +50,9 @@ def collect_videos(inputs):
     return [os.path.abspath(v) for v in videos]
 
 
-def check_files(ckpt, *, assets_root=DEFAULT_ASSETS_ROOT, static_camera=False, skeleton_only=False):
+def check_files(ckpt, *, assets_root=DEFAULT_ASSETS_ROOT, static_camera=False):
     required = [f for f in REQUIRED_FILES if not (static_camera and f.startswith("ckpts/vggt-omega/"))]
-    if not skeleton_only:
-        required.append(J_REGRESSOR_FILE)
-    required.append(SKELETON_SMPLH_MODEL if skeleton_only else FULL_SMPLH_MODEL)
+    required.append(SKELETON_SMPLH_MODEL)
     missing = [os.path.join(assets_root, f) for f in required if not os.path.exists(os.path.join(assets_root, f))]
     if not os.path.exists(ckpt):
         missing.insert(0, ckpt)
@@ -91,7 +87,7 @@ def run_video(engine, video, args, tag):
     engine.process_video(video, OUTPUT_ROOT, seed=args.seed, cfg_scale=args.cfg_scale,
                          vggt_frame_interval=args.vggt_interval, static_camera=args.static_camera,
                          sam_chunk_size=args.sam_chunk_size,
-                         export_mesh=not args.skeleton_only)
+                         export_mesh=False)
 
     # process_video writes <stem>_seed<k>_origin.* (raw) and, with post-processing,
     # <stem>_seed<k>.*; keep the final one as <tag>.* and drop the other.
@@ -123,9 +119,6 @@ def parse_args():
     p.add_argument("--cfg_scale", type=float, default=1.0)
     p.add_argument("--steps", type=int, default=None,
                    help="flow-matching ODE steps (default: from config, 20)")
-    p.add_argument("--postprocess", action="store_true",
-                   help="apply RGBMocap contact planning and anatomical IK (see docs/install.md) "
-                        "(off: raw model output)")
     p.add_argument("--vggt_interval", type=int, default=1,
                    help="run VGGT-Omega on every N-th frame (camera interpolated in between); "
                         "use 10-30 for long videos or limited GPU memory; ignored with --static_camera")
@@ -133,15 +126,11 @@ def parse_args():
                    help="skip VGGT for a fixed camera; use a constant pose and default intrinsics")
     p.add_argument("--sam_chunk_size", type=int, default=16,
                    help="frames per SAM body batch; hand batch is twice this size (default: 16)")
-    p.add_argument("--skeleton-only", action="store_true",
-                   help="load joint-only SMPL-H data; skips mesh buffers and FBX mesh export")
     p.add_argument("--overwrite", action="store_true",
                    help="recompute cached detection / camera / SAM features")
     args = p.parse_args()
     if args.sam_chunk_size < 1:
         p.error("--sam_chunk_size must be a positive integer")
-    if args.skeleton_only and args.postprocess:
-        p.error("--skeleton-only cannot be combined with --postprocess")
     return args
 
 
@@ -151,15 +140,9 @@ def main():
     args.assets_root = os.path.abspath(args.assets_root)
     os.environ["FLOWHMR_ASSETS_ROOT"] = args.assets_root
     videos = collect_videos(args.videos)
-    check_files(args.ckpt, assets_root=args.assets_root,
-                static_camera=args.static_camera, skeleton_only=args.skeleton_only)
+    check_files(args.ckpt, assets_root=args.assets_root, static_camera=args.static_camera)
 
-    smpl_model_path = None
-    j_regressor_path = os.path.join(args.assets_root, J_REGRESSOR_FILE)
-    if args.skeleton_only:
-        smpl_model_path = os.path.join(args.assets_root, "assets/body_models/smplh/neutral/model_skeleton.npz")
-        if not os.path.isfile(smpl_model_path):
-            sys.exit("missing skeleton-only SMPL-H asset: " + smpl_model_path)
+    smpl_model_path = os.path.join(args.assets_root, SKELETON_SMPLH_MODEL)
 
     model_cfg = args.model_cfg
     if model_cfg is None:
@@ -177,10 +160,10 @@ def main():
 
     engine = V2MInferenceEngine.build(ckpt=args.ckpt, model_cfg_path=model_cfg,
                                       device=args.device, validation_steps=args.steps,
-                                      postprocess=args.postprocess,
+                                      postprocess=False,
                                       smpl_model_path=smpl_model_path,
-                                      j_regressor_path=j_regressor_path,
-                                      skeleton_only=args.skeleton_only)
+                                      j_regressor_path=None,
+                                      skeleton_only=True)
 
     results = []
     for i, video in enumerate(videos, 1):
