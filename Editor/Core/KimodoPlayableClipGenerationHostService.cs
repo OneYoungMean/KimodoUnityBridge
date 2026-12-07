@@ -289,6 +289,13 @@ namespace KimodoBridge.Editor
                             : cacheError);
                 }
 
+                // Cache materialization and Timeline replacement can copy
+                // AnimationClipSettings from the temporary bake clip. Apply
+                // the generated-clip default after those writeback paths so
+                // Root Transform Rotation > Bake Into Pose is authoritative
+                // on the final asset presented by the Inspector.
+                KimodoEditorClipUtility.ApplyRootOrientationBakeSetting(result.GeneratedClip);
+
                 ResetTimelineTimeScaleAfterGeneration(request);
                 result.ConstraintLoss = KimodoGenerationConstraintHipsComparer.Compare(
                     result.GeneratedClip,

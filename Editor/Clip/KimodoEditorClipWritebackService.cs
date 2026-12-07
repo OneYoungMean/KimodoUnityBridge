@@ -530,6 +530,19 @@ namespace KimodoBridge.Editor
                 name = BuildGeneratedAnimationAssetName(assetName)
             };
 
+            // Establish the generated-clip default before any curves are
+            // copied into it.  Some writeback paths (for example KMB import)
+            // do not pass through the Humanoid retarget pipeline, so relying
+            // on a later post-process leaves their Inspector state at Unity's
+            // default (Rotation Bake Into Pose disabled).
+            AnimationClipSettings settings = AnimationUtility.GetAnimationClipSettings(newAnimationClip);
+            // The built-in AnimationClipInspector binds the Rotation Bake
+            // Into Pose toggle to loopBlendOrientation, not
+            // keepOriginalOrientation (the Based Upon choice).
+            settings.loopBlendOrientation = true;
+            settings.keepOriginalOrientation = true;
+            AnimationUtility.SetAnimationClipSettings(newAnimationClip, settings);
+
             EnsureFolderExists(folderPath);
 
             string fileName = $"{newAnimationClip.name}.anim";

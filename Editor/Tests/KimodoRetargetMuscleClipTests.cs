@@ -29,8 +29,28 @@ namespace KimodoBridge.Editor.Tests
                 AnimationClipSettings settings = AnimationUtility.GetAnimationClipSettings(clip);
                 Assert.That(settings.loopBlendPositionXZ, Is.True);
                 Assert.That(settings.keepOriginalPositionXZ, Is.False);
+                Assert.That(settings.loopBlendOrientation, Is.True);
                 Assert.That(settings.keepOriginalOrientation, Is.True);
                 Assert.That(settings.keepOriginalPositionY, Is.True);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(clip);
+            }
+        }
+
+        [Test]
+        public void ApplyRootOrientationBakeSetting_EnablesInspectorBakeToggleBeforeHumanoidImport()
+        {
+            var clip = new AnimationClip();
+            try
+            {
+                // A newly authored clip is not necessarily marked humanMotion
+                // yet, but generated output must still carry the bake default.
+                KimodoEditorClipUtility.ApplyRootOrientationBakeSetting(clip);
+
+                AnimationClipSettings settings = AnimationUtility.GetAnimationClipSettings(clip);
+                Assert.That(settings.loopBlendOrientation, Is.True);
             }
             finally
             {
@@ -53,6 +73,7 @@ namespace KimodoBridge.Editor.Tests
 
                 KimodoEditorClipUtility.ApplyMuscleClipSettings(clip);
                 AnimationClipSettings settings = AnimationUtility.GetAnimationClipSettings(clip);
+                Assert.That(settings.loopBlendOrientation, Is.True);
                 Assert.That(settings.keepOriginalOrientation, Is.True);
                 Assert.That(settings.keepOriginalPositionXZ, Is.False,
                     "Planar translation remains extracted independently of orientation baking.");
@@ -122,7 +143,11 @@ namespace KimodoBridge.Editor.Tests
                 Assert.That(KimodoRetargetCoreUtility.WriteMuscleSampleToMuscleClip(
                     samples, comparisonClip, out error), Is.True, error);
                 AnimationClipSettings comparisonSettings = AnimationUtility.GetAnimationClipSettings(comparisonClip);
-                comparisonSettings.keepOriginalOrientation = false;
+                // AnimationClipInspector's Rotation > Bake Into Pose toggle is
+                // loopBlendOrientation. keepOriginalOrientation only selects
+                // the separate Based Upon option and must not be used as the
+                // non-baked comparison switch.
+                comparisonSettings.loopBlendOrientation = false;
                 AnimationUtility.SetAnimationClipSettings(comparisonClip, comparisonSettings);
                 Assert.That(KimodoRetargetAvatarUtility.TryBuildRetargetSkeleton(
                     avatar, "RootOrientationComparison", out comparisonSkeleton, out error), Is.True, error);

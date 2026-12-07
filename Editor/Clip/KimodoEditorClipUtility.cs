@@ -15,8 +15,10 @@ namespace KimodoBridge.Editor
 
             AnimationClipSettings settings = AnimationUtility.GetAnimationClipSettings(clip);
             settings.loopTime = false;
-            // Bake Humanoid root orientation into the pose so the bound scene
-            // root does not rotate independently from the generated motion.
+            // AnimationClipInspector binds the Rotation "Bake Into Pose"
+            // checkbox to loopBlendOrientation (m_LoopBlendOrientation).
+            settings.loopBlendOrientation = true;
+            // This is the separate "Based Upon" dropdown; preserve Original.
             settings.keepOriginalOrientation = true;
             settings.keepOriginalPositionY = true;
             settings.loopBlendPositionXZ = true;
@@ -29,13 +31,20 @@ namespace KimodoBridge.Editor
 
         internal static void ApplyRootOrientationBakeSetting(AnimationClip clip)
         {
-            if (clip == null || !clip.humanMotion)
+            // Generated clips can still report humanMotion == false while they
+            // are being authored (the Humanoid flag is inferred after curves
+            // are written/imported).  The setting itself is valid on the
+            // AnimationClip and must be written independently of that flag.
+            if (clip == null)
             {
                 return;
             }
 
             AnimationClipSettings settings = AnimationUtility.GetAnimationClipSettings(clip);
-            settings.keepOriginalOrientation = true;
+            // AnimationClipInspector draws Bake Into Pose from
+            // AnimationClipSettings.loopBlendOrientation.  The similarly
+            // named keepOriginalOrientation field controls "Based Upon".
+            settings.loopBlendOrientation = true;
             AnimationUtility.SetAnimationClipSettings(clip, settings);
             EditorUtility.SetDirty(clip);
             if (!string.IsNullOrWhiteSpace(AssetDatabase.GetAssetPath(clip)))
