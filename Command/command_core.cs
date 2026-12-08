@@ -214,13 +214,8 @@ namespace KimodoUnityBridge.Command
                             }, false),
                             new PropertyDefinition("camera", SceneCameraSchema(), false))),
                     CommandDefinition(PoseFromMediaCommand,
-                        "Estimate a video motion or still-image pose with FlowHMR and return it as an SMPL-H KMB1 attachment.",
-                        Properties(
-                            Required("media_path", "string", "Absolute path to a local video or PNG/JPG/JPEG image readable by QuickServer; file type is inferred from its extension."),
-                            Required("character", "string", "Timeline character name or object_ref whose bound Avatar receives the muscle clip."),
-                            Optional("enable_camera", "boolean", "For video only, estimate and import the dynamic camera track onto the scene Main Camera. Defaults to false."),
-                            Optional("simulate_free_vram_gb", "number", "Override detected free VRAM for FlowHMR scheduling; use a lower value to select conservative VGGT/SAM sampling when other GPU workloads are active."),
-                            WaitSecondsProperty(10.0, allowAboveLimit: true))),
+                        "Import an existing KMB as a bone Clip, or estimate a video/image with FlowHMR and import the retargeted result.",
+                        PoseFromMediaInputSchema()),
                     CommandDefinition(RetargetAnimationCommand,
                         "Retarget one loaded animation to another current scene context character and append the result.",
                         Properties(

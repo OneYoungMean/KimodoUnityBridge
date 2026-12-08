@@ -1796,7 +1796,7 @@
       },
       "examples": [
         {
-          "description": "Decode a KMB1 motion payload into a source-rig bone Clip.",
+          "description": "Decode a KMB1 motion payload into a hierarchy-driven bone Clip.",
           "arguments": {
             "kmb_path": "C:/data/motion.kmb",
             "clip_name": "ImportedBoneMotion"
@@ -2470,32 +2470,32 @@
     },
     {
       "name": "pose.frommedia",
-      "description": "Estimate a video motion or still-image pose with FlowHMR and return it as an SMPL-H KMB1 attachment.",
+      "description": "Import an existing KMB as a bone Clip, or estimate a video/image with FlowHMR and import the retargeted result.",
       "documentation": {
-        "when_to_use": "Use when a local video or still image should be converted by FlowHMR into SMPL-H KMB motion.",
+        "when_to_use": "Import an existing KMB1 file directly as a bone Clip, or submit video/image media to FlowHMR and import the retargeted result.",
         "behavior": [
-          "Pass an absolute media_path readable by QuickServer and a Timeline character name or object_ref. Supported video formats are MP4, MOV, M4V, AVI, MKV, and WEBM; supported image formats are PNG, JPG, and JPEG; maximum file size is 2 GiB.",
-          "The media type is inferred from the extension. A still image produces a one-frame pose; a video produces a full motion sequence.",
-          "Set enable_camera=true for video only to run the dynamic VGGT camera path; this requires exactly one enabled scene Camera tagged MainCamera. The default false path uses the lighter static-camera route.",
-          "Set simulate_free_vram_gb when another GPU workload is active to select a conservative VGGT/SAM sampling profile; omit it to use automatic free-VRAM detection.",
-          "The command returns status=accepted and a request_id for continued progress tracking through generation.get. FlowHMR automatically selects the tracked performer."
+          "Use exactly one input branch: media_path with character for FlowHMR, or kmb_path for direct KMB import.",
+          "For media_path, supported video formats are MP4, MOV, M4V, AVI, MKV, and WEBM; supported image formats are PNG, JPG, and JPEG; maximum file size is 2 GiB. A still image produces a one-frame pose; a video produces a full motion sequence.",
+          "Set enable_camera=true for video media only; this requires exactly one enabled scene Camera tagged MainCamera. simulate_free_vram_gb may be used to select a conservative FlowHMR sampling profile.",
+          "The kmb_path branch imports immediately as a standalone source-hierarchy bone Clip; omit character, wait_seconds, and FlowHMR-only options. It does not retarget to muscle curves.",
+          "The media_path branch requires a Timeline character and returns status=accepted plus a request_id for generation.get polling."
         ],
         "result_notes": [
-          "A completed request returns a new-format KMB with FlowHMR's 30 FPS pose samples; source_frame_count reports the original media frame count. global_time_seconds is required and supplies each sample's source-timeline time; Unity uses it for non-uniform AnimationClip key times and full source-duration playback. frame_timestamps_seconds remains diagnostic metadata.",
-          "Video KMBs include human_detection, which records actual detector hits per FlowHMR sample. Unity holds the nearest valid pose for samples without a hit; when the mask has no hits, Unity preserves the raw FlowHMR sample frames for diagnostic import and generation.get reports completed_with_detection_failure with the zero hit count, selected track id, and detected range when available.",
-          "For video with enable_camera=true, the KMB includes a CameraTrack and Unity reuses one FlowHMR Camera track bound to MainCamera; each imported camera segment uses the same source-timeline times."
+          "The KMB branch returns a completed Clip and KMB summary. The media branch returns a new-format KMB after FlowHMR; its global_time_seconds track supplies non-uniform sample times and full source-duration playback. Video KMBs may also contain human_detection and an optional CameraTrack."
         ],
         "scene_effects": [
-          "The target Avatar always comes from the Timeline binding Animator; the source SMPL-H conversion Avatar is internal."
+          "The existing KMB file is parsed locally. Only media_path invokes FlowHMR; its generated motion is retargeted to the Timeline binding Avatar as before."
         ],
         "limits": [
-          "FlowHMR code is in vendor/FlowHMR; downloadable and licensed model files are stored under models/FlowHMR. The dedicated FlowHMR Python environment remains separate from QuickServer's environment."
+          "The KMB branch does not run FlowHMR or import a camera Timeline track. Retargeting its bone Clip to Humanoid muscle curves remains a separate explicit operation."
         ],
         "shared_rule_refs": [
           "job_lifecycle",
           "operation_scope"
         ],
         "related_commands": [
+          "clip.fromkmb",
+          "animation.generate",
           "generation.get"
         ]
       },
@@ -2504,19 +2504,27 @@
         "properties": {
           "media_path": {
             "type": "string",
-            "description": "Absolute path to a local video or PNG/JPG/JPEG image readable by QuickServer; file type is inferred from its extension."
+            "description": "Absolute path to a local video or PNG/JPG/JPEG image readable by QuickServer."
+          },
+          "kmb_path": {
+            "type": "string",
+            "description": "Existing KMB1 file path. This branch parses the file directly into a bone Clip and does not run FlowHMR."
+          },
+          "clip_name": {
+            "type": "string",
+            "description": "Optional generated bone Clip name for kmb_path."
           },
           "character": {
             "type": "string",
-            "description": "Timeline character name or object_ref whose bound Avatar receives the muscle clip."
+            "description": "Timeline character name or object_ref required for media_path FlowHMR import."
           },
           "enable_camera": {
             "type": "boolean",
-            "description": "For video only, estimate and import the dynamic camera track onto the scene Main Camera. Defaults to false."
+            "description": "For video media only, estimate and import the dynamic camera track."
           },
           "simulate_free_vram_gb": {
             "type": "number",
-            "description": "Override detected free VRAM for FlowHMR scheduling; use a lower value to select conservative VGGT/SAM sampling when other GPU workloads are active."
+            "description": "Override detected free VRAM for FlowHMR scheduling."
           },
           "wait_seconds": {
             "type": "number",
@@ -2525,11 +2533,54 @@
             "description": "Editor-side cooperative wait window in seconds. Values above 10 seconds are allowed; if the task is still running, return its request_id."
           }
         },
-        "required": [
-          "media_path",
-          "character"
-        ],
-        "additionalProperties": false
+        "additionalProperties": false,
+        "oneOf": [
+          {
+            "required": [
+              "media_path",
+              "character"
+            ],
+            "not": {
+              "required": [
+                "kmb_path"
+              ]
+            }
+          },
+          {
+            "required": [
+              "kmb_path"
+            ],
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "media_path"
+                  ]
+                },
+                {
+                  "required": [
+                    "character"
+                  ]
+                },
+                {
+                  "required": [
+                    "enable_camera"
+                  ]
+                },
+                {
+                  "required": [
+                    "simulate_free_vram_gb"
+                  ]
+                },
+                {
+                  "required": [
+                    "wait_seconds"
+                  ]
+                }
+              ]
+            }
+          }
+        ]
       },
       "outputSchema": {
         "type": "object",
@@ -2571,6 +2622,96 @@
               "failed",
               "canceled"
             ]
+          },
+          "source_type": {
+            "type": "string"
+          },
+          "flowhmr_status": {
+            "type": "string",
+            "enum": [
+              "not_run",
+              "pending",
+              "running",
+              "completed",
+              "failed"
+            ]
+          },
+          "kmb_status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "completed",
+              "failed"
+            ]
+          },
+          "unity_import_status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "running",
+              "completed",
+              "failed"
+            ]
+          },
+          "clip": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "character": {
+                "type": "string"
+              },
+              "asset_path": {
+                "type": "string"
+              },
+              "start_timeline_frame_60": {
+                "type": "integer"
+              },
+              "end_timeline_frame_60_exclusive": {
+                "type": "integer"
+              }
+            },
+            "additionalProperties": true
+          },
+          "kmb": {
+            "type": "object",
+            "properties": {
+              "format": {
+                "type": "object"
+              },
+              "model_name": {
+                "type": "object"
+              },
+              "frame_count": {
+                "type": "integer"
+              },
+              "fps": {
+                "type": "number"
+              },
+              "duration_seconds": {
+                "type": "object"
+              },
+              "byte_length": {
+                "type": "object"
+              },
+              "kmb_payload_base64": {
+                "type": "object"
+              },
+              "output_path": {
+                "type": "object"
+              },
+              "has_camera_track": {
+                "type": "object"
+              },
+              "has_global_time_track": {
+                "type": "object"
+              },
+              "has_human_detection_track": {
+                "type": "object"
+              }
+            },
+            "additionalProperties": true
           }
         },
         "required": [
@@ -2592,6 +2733,13 @@
           "arguments": {
             "media_path": "C:/data/pose.jpg",
             "character": "<character>"
+          }
+        },
+        {
+          "description": "Import an existing KMB directly as a bone Clip without running FlowHMR or retargeting.",
+          "arguments": {
+            "kmb_path": "C:/data/motion.kmb",
+            "clip_name": "ImportedBoneMotion"
           }
         }
       ]
@@ -4251,6 +4399,7 @@
           "flowhmr_status": {
             "type": "string",
             "enum": [
+              "not_run",
               "pending",
               "running",
               "completed",

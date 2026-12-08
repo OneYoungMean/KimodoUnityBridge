@@ -17,6 +17,20 @@ namespace KimodoUnityBridge.Command
 
         private static string StartMocapAnalysis(JObject arguments)
         {
+                string kmbPath = arguments.Value<string>("kmb_path")?.Trim();
+                if (!string.IsNullOrWhiteSpace(kmbPath))
+                {
+                    if (!string.IsNullOrWhiteSpace(arguments.Value<string>("media_path")) ||
+                        !string.IsNullOrWhiteSpace(arguments.Value<string>("character")) ||
+                        arguments["enable_camera"] != null || arguments["simulate_free_vram_gb"] != null ||
+                        arguments["wait_seconds"] != null)
+                    {
+                        throw new InvalidOperationException(
+                            "kmb_path is an exclusive direct-import input; omit media_path, character, enable_camera, simulate_free_vram_gb, and wait_seconds.");
+                    }
+                    return ImportExistingKmbForPoseFromMedia(kmbPath, arguments.Value<string>("clip_name"));
+                }
+
                 string mediaPath = RequiredStringValue(arguments, "media_path");
                 string character = RequiredStringValue(arguments, "character");
                 TimelineSessionRecord session = RequireCurrentTimelineSession();
@@ -83,6 +97,81 @@ namespace KimodoUnityBridge.Command
                     ["request_id"] = requestId,
                     ["status"] = "accepted"
                 });
+        }
+
+        private static string ImportExistingKmbForPoseFromMedia(string kmbPath, string requestedClipName)
+        {
+            string absolutePath = ProjectRelativePathToAbsolute(kmbPath);
+            if (!System.IO.File.Exists(absolutePath))
+                throw new InvalidOperationException($"kmb_path does not exist: {absolutePath}");
+            var fileInfo = new System.IO.FileInfo(absolutePath);
+            if (fileInfo.Length <= 0 || fileInfo.Length > 256L * 1024L * 1024L)
+                throw new InvalidOperationException("kmb_path must reference a non-empty KMB file no larger than 256 MiB.");
+
+            byte[] payload = System.IO.File.ReadAllBytes(absolutePath);
+            if (!KimodoRawMotionUtility.TryParseFlatBuffer(payload, out KimodoRawMotionData motion, out string parseError))
+                throw new InvalidOperationException($"KMB payload is invalid: {parseError}");
+
+            string clipName = string.IsNullOrWhiteSpace(requestedClipName)
+                ? System.IO.Path.GetFileNameWithoutExtension(absolutePath)
+                : requestedClipName.Trim();
+            if (!KimodoKmbBoneClipImporter.TryCreateBoneClip(
+                    payload, clipName, out AnimationClip transientClip, out string modelName, out string importError))
+                throw new InvalidOperationException(importError);
+
+            AnimationClip clip = null;
+            try
+            {
+                clip = KimodoEditorClipWritebackService.CreateGeneratedAnimationClipAsset(clipName);
+                KimodoEditorClipUtility.CopyClipData(transientClip, clip);
+                clip.legacy = false;
+                EditorUtility.SetDirty(clip);
+                KimodoEditorClipWritebackService.FlushWritebackAssets();
+            }
+            catch
+            {
+                if (clip != null && string.IsNullOrWhiteSpace(AssetDatabase.GetAssetPath(clip)))
+                    UnityEngine.Object.DestroyImmediate(clip);
+                throw;
+            }
+            finally
+            {
+                if (transientClip != null)
+                    UnityEngine.Object.DestroyImmediate(transientClip);
+            }
+
+            string assetPath = AssetDatabase.GetAssetPath(clip);
+            JObject result = new JObject
+            {
+                ["status"] = "completed",
+                ["source_type"] = "kmb",
+                ["flowhmr_status"] = "not_run",
+                ["kmb_status"] = "completed",
+                ["unity_import_status"] = "completed",
+                ["clip"] = new JObject
+                {
+                    ["name"] = clip.name,
+                    ["asset_path"] = assetPath,
+                    ["kind"] = "bone",
+                    ["rig_model"] = modelName,
+                    ["frame_rate"] = clip.frameRate,
+                    ["duration_seconds"] = clip.length,
+                    ["frame_count"] = motion.FrameCount
+                },
+                ["kmb"] = new JObject
+                {
+                    ["format"] = "kmb_v1",
+                    ["model_name"] = modelName,
+                    ["frame_count"] = motion.FrameCount,
+                    ["fps"] = motion.FrameRate,
+                    ["duration_seconds"] = motion.DurationSeconds,
+                    ["byte_length"] = payload.Length,
+                    ["has_camera_track"] = motion.HasCameraTrack,
+                    ["has_global_time_track"] = motion.HasGlobalTimeTrack,
+                    ["has_human_detection_track"] = motion.HasHumanDetectionTrack
+                }
+            };
+            return Ok(result);
         }
 
         private static async Task RunMocapAnalysisTaskAsync(

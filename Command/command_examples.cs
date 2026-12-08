@@ -26,7 +26,9 @@ namespace KimodoUnityBridge.Command
                     Example("Estimate FlowHMR SMPL-H motion from a video and poll for its KMB attachment.",
                         @"{'media_path':'C:/data/mocap.mp4','character':'<character>','enable_camera':true}"),
                     Example("Estimate one FlowHMR SMPL-H pose from a still image and poll for its KMB attachment.",
-                        @"{'media_path':'C:/data/pose.jpg','character':'<character>'}"));
+                        @"{'media_path':'C:/data/pose.jpg','character':'<character>'}"),
+                    Example("Import an existing KMB directly as a bone Clip without running FlowHMR or retargeting.",
+                        @"{'kmb_path':'C:/data/motion.kmb','clip_name':'ImportedBoneMotion'}"));
                 case AnimationAnalysisCommand: return new JArray(
                     Example("Analyze one Clip and open its returned image to inspect it.",
                         @"{'clips':[{'character':'<character>','clip':'<clip>'}],'resolution':1920,'camera':{'resolution':[1280,720]}}"),

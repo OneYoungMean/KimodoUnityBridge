@@ -455,25 +455,26 @@ namespace KimodoBridge.Editor
             EditorGUI.indentLevel++;
             if (inOutConstraintModeProp != null)
             {
-                using (new EditorGUILayout.HorizontalScope())
-                {
-                    int mode = inOutConstraintModeProp.intValue == (int)KimodoInOutConstraintMode.Outside ? 1 : 0;
-                    int selected = EditorGUILayout.Popup(
+                EditorGUI.BeginChangeCheck();
+                bool outsideConstraintEnabled = EditorGUILayout.Toggle(
+                    new GUIContent(
                         "Outside Constraint",
-                        mode,
-                        new[] { "None", "Outside" });
-                    inOutConstraintModeProp.intValue = selected == 1
+                        "Use neighboring Clip boundary poses as constraints outside this clip."),
+                    inOutConstraintModeProp.intValue == (int)KimodoInOutConstraintMode.Outside);
+                if (EditorGUI.EndChangeCheck())
+                {
+                    inOutConstraintModeProp.intValue = outsideConstraintEnabled
                         ? (int)KimodoInOutConstraintMode.Outside
                         : (int)KimodoInOutConstraintMode.None;
-                    if (selected == 1)
-                    {
-                        float previousLabelWidth = EditorGUIUtility.labelWidth;
-                        EditorGUIUtility.labelWidth = 28f;
-                        EditorGUILayout.PropertyField(enableInConstraint, new GUIContent("In"), GUILayout.Width(60f));
-                        EditorGUIUtility.labelWidth = 36f;
-                        EditorGUILayout.PropertyField(enableOutConstraint, new GUIContent("Out"), GUILayout.Width(60f));
-                        EditorGUIUtility.labelWidth = previousLabelWidth;
-                    }
+                }
+                if (outsideConstraintEnabled)
+                {
+                    float previousLabelWidth = EditorGUIUtility.labelWidth;
+                    EditorGUIUtility.labelWidth = 28f;
+                    EditorGUILayout.PropertyField(enableInConstraint, new GUIContent("In"), GUILayout.Width(60f));
+                    EditorGUIUtility.labelWidth = 36f;
+                    EditorGUILayout.PropertyField(enableOutConstraint, new GUIContent("Out"), GUILayout.Width(60f));
+                    EditorGUIUtility.labelWidth = previousLabelWidth;
                 }
 
                 if (inOutConstraintModeProp.intValue == (int)KimodoInOutConstraintMode.Outside)

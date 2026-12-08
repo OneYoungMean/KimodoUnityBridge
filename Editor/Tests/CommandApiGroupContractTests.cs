@@ -308,6 +308,7 @@ namespace KimodoUnityBridge.Command.Tests
             JObject rawCommand = Tool(document, "genrate_raw");
             JObject analyze = Tool(document, "animation.analysis");
             JObject mediaAnalysis = Tool(document, "pose.frommedia");
+            JObject mediaInputSchema = (JObject)mediaAnalysis["inputSchema"];
             JObject retarget = Tool(document, "animation.retarget");
 
             Assert.That(generate["description"]?.Value<string>(), Does.Contain("genrate_raw"));
@@ -325,9 +326,27 @@ namespace KimodoUnityBridge.Command.Tests
             Assert.That(analyze["description"]?.Value<string>(), Does.Contain("one scene character"));
             Assert.That(document["tools"]?.Values<JObject>().Any(item => item.Value<string>("name") == "analysis.new"), Is.False);
             Assert.That(mediaAnalysis["inputSchema"]?["properties"]?["media_path"], Is.Not.Null);
+            Assert.That(mediaAnalysis["inputSchema"]?["properties"]?["kmb_path"], Is.Not.Null);
             Assert.That(mediaAnalysis["inputSchema"]?["properties"]?["enable_camera"]?.Value<string>("type"), Is.EqualTo("boolean"));
-            AssertRequiredProperty(mediaAnalysis, "media_path");
-            AssertRequiredProperty(mediaAnalysis, "character");
+            Assert.That(mediaAnalysis["inputSchema"]?["oneOf"]?.Children<JObject>().Count(), Is.EqualTo(2));
+            Assert.That(mediaAnalysis["inputSchema"]?["oneOf"]?.Children<JObject>()
+                .Any(branch => branch["required"]?.Values<string>().Contains("media_path") == true &&
+                               branch["required"]?.Values<string>().Contains("character") == true), Is.True);
+            Assert.That(mediaAnalysis["inputSchema"]?["oneOf"]?.Children<JObject>()
+                .Any(branch => branch["required"]?.Values<string>().Contains("kmb_path") == true), Is.True);
+            Assert.That(mediaAnalysis["inputSchema"]?["required"]?.Values<string>(), Is.Empty);
+            Assert.That(CommandInputSchemaValidator.TryValidate(
+                mediaInputSchema,
+                JObject.Parse("{'kmb_path':'C:/data/motion.kmb'}"), out string kmbInputError), Is.True, kmbInputError);
+            Assert.That(CommandInputSchemaValidator.TryValidate(
+                mediaInputSchema,
+                JObject.Parse("{'media_path':'C:/data/mocap.mp4','character':'hero'}"), out string mediaInputError), Is.True, mediaInputError);
+            Assert.That(CommandInputSchemaValidator.TryValidate(
+                mediaInputSchema,
+                JObject.Parse("{'kmb_path':'C:/data/motion.kmb','media_path':'C:/data/mocap.mp4','character':'hero'}"), out _), Is.False);
+            Assert.That(CommandInputSchemaValidator.TryValidate(
+                mediaInputSchema,
+                JObject.Parse("{'kmb_path':'C:/data/motion.kmb','wait_seconds':1}"), out _), Is.False);
             Assert.That(mediaAnalysis["outputSchema"]?["properties"]?["request_id"], Is.Not.Null);
             Assert.That(get["outputSchema"]?["properties"]?["poses"], Is.Null);
             Assert.That(get["outputSchema"]?["properties"]?["kmb_payload_base64"]?.Value<string>("type"), Is.EqualTo("string"));

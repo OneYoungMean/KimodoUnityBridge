@@ -210,12 +210,12 @@ namespace KimodoUnityBridge.Command
                     new[] { "Recent task records are retained up to the configured job limit." },
                     InstallServerCommand, GenerateAnimationCommand, CancelGenerationCommand),
                 PoseFromMediaCommand => CommandDocumentation(
-                    "Use when a local video or still image should be converted by FlowHMR into SMPL-H KMB motion.",
-                    new[] { "Pass an absolute media_path readable by QuickServer and a Timeline character name or object_ref. Supported video formats are MP4, MOV, M4V, AVI, MKV, and WEBM; supported image formats are PNG, JPG, and JPEG; maximum file size is 2 GiB.", "The media type is inferred from the extension. A still image produces a one-frame pose; a video produces a full motion sequence.", "Set enable_camera=true for video only to run the dynamic VGGT camera path; this requires exactly one enabled scene Camera tagged MainCamera. The default false path uses the lighter static-camera route.", "Set simulate_free_vram_gb when another GPU workload is active to select a conservative VGGT/SAM sampling profile; omit it to use automatic free-VRAM detection.", "The command returns status=accepted and a request_id for continued progress tracking through generation.get. FlowHMR automatically selects the tracked performer." },
-                    new[] { "A completed request returns a new-format KMB with FlowHMR's 30 FPS pose samples; source_frame_count reports the original media frame count. global_time_seconds is required and supplies each sample's source-timeline time; Unity uses it for non-uniform AnimationClip key times and full source-duration playback. frame_timestamps_seconds remains diagnostic metadata.", "Video KMBs include human_detection, which records actual detector hits per FlowHMR sample. Unity holds the nearest valid pose for samples without a hit; when the mask has no hits, Unity preserves the raw FlowHMR sample frames for diagnostic import and generation.get reports completed_with_detection_failure with the zero hit count, selected track id, and detected range when available.", "For video with enable_camera=true, the KMB includes a CameraTrack and Unity reuses one FlowHMR Camera track bound to MainCamera; each imported camera segment uses the same source-timeline times." },
-                    new[] { "The target Avatar always comes from the Timeline binding Animator; the source SMPL-H conversion Avatar is internal." },
-                    new[] { "FlowHMR code is in vendor/FlowHMR; downloadable and licensed model files are stored under models/FlowHMR. The dedicated FlowHMR Python environment remains separate from QuickServer's environment." },
-                    GetGenerationCommand),
+                    "Import an existing KMB1 file directly as a bone Clip, or submit video/image media to FlowHMR and import the retargeted result.",
+                    new[] { "Use exactly one input branch: media_path with character for FlowHMR, or kmb_path for direct KMB import.", "For media_path, supported video formats are MP4, MOV, M4V, AVI, MKV, and WEBM; supported image formats are PNG, JPG, and JPEG; maximum file size is 2 GiB. A still image produces a one-frame pose; a video produces a full motion sequence.", "Set enable_camera=true for video media only; this requires exactly one enabled scene Camera tagged MainCamera. simulate_free_vram_gb may be used to select a conservative FlowHMR sampling profile.", "The kmb_path branch imports immediately as a standalone source-hierarchy bone Clip; omit character, wait_seconds, and FlowHMR-only options. It does not retarget to muscle curves.", "The media_path branch requires a Timeline character and returns status=accepted plus a request_id for generation.get polling." },
+                    new[] { "The KMB branch returns a completed Clip and KMB summary. The media branch returns a new-format KMB after FlowHMR; its global_time_seconds track supplies non-uniform sample times and full source-duration playback. Video KMBs may also contain human_detection and an optional CameraTrack." },
+                    new[] { "The existing KMB file is parsed locally. Only media_path invokes FlowHMR; its generated motion is retargeted to the Timeline binding Avatar as before." },
+                    new[] { "The KMB branch does not run FlowHMR or import a camera Timeline track. Retargeting its bone Clip to Humanoid muscle curves remains a separate explicit operation." },
+                    ClipFromKmbCommand, GenerateAnimationCommand, GetGenerationCommand),
                 CancelGenerationCommand => CommandDocumentation(
                     "Request cancellation of an active animation generation.",
                     new[] { "Pass the exact generation request_id, then poll with generation.get to confirm its terminal state." },
@@ -314,7 +314,7 @@ namespace KimodoUnityBridge.Command
                 SessionContextCommand => new[] { "session", "scene", "timeline", "details", "opened_timeline" },
                 SessionHistoryCommand => new[] { "session", "history" },
                 InstallServerCommand => new[] { "request_id", "status" },
-                PoseFromMediaCommand => new[] { "request_id", "status" },
+                PoseFromMediaCommand => new[] { "request_id", "status", "source_type", "flowhmr_status", "kmb_status", "unity_import_status", "clip", "kmb" },
                 AnimationAnalysisCommand => new[] { "analysis_schema_version", "clip", "pictures" },
                 ClipInspectCommand or ClipSettingsSetCommand => new[] { "clip", "path", "duration_seconds", "clip_frame_rate", "loop_time", "keep_original_position_xz", "keep_original_position_y", "keep_original_orientation", "root_motion_enabled", "root_motion_curves", "root_displacement_xz_m", "root_displacement_xz", "derived_speed_mps", "rig_type", "curve_count", "consumers" },
                 ClipFromKmbCommand => new[] { "clip", "asset_path", "source", "bone_clip", "kmb" },
@@ -367,7 +367,9 @@ namespace KimodoUnityBridge.Command
                 case "source_type": case "skeleton": case "person": case "path": case "rig_type": case "output_format": case "kmb_payload_base64":
                 case "format": case "model_name": case "output_path":
                     return new JObject { ["type"] = "string" };
-                case "flowhmr_status": case "unity_import_status":
+                case "flowhmr_status":
+                    return new JObject { ["type"] = "string", ["enum"] = new JArray("not_run", "pending", "running", "completed", "failed") };
+                case "unity_import_status":
                     return new JObject { ["type"] = "string", ["enum"] = new JArray("pending", "running", "completed", "failed") };
                 case "kmb_status":
                     return new JObject { ["type"] = "string", ["enum"] = new JArray("pending", "completed", "failed") };
@@ -861,6 +863,45 @@ namespace KimodoUnityBridge.Command
                 ["properties"] = properties,
                 ["required"] = required,
                 ["additionalProperties"] = false
+            };
+        }
+
+        private static JObject PoseFromMediaInputSchema()
+        {
+            var properties = new JObject
+            {
+                ["media_path"] = new JObject { ["type"] = "string", ["description"] = "Absolute path to a local video or PNG/JPG/JPEG image readable by QuickServer." },
+                ["kmb_path"] = new JObject { ["type"] = "string", ["description"] = "Existing KMB1 file path. This branch parses the file directly into a bone Clip and does not run FlowHMR." },
+                ["clip_name"] = new JObject { ["type"] = "string", ["description"] = "Optional generated bone Clip name for kmb_path." },
+                ["character"] = new JObject { ["type"] = "string", ["description"] = "Timeline character name or object_ref required for media_path FlowHMR import." },
+                ["enable_camera"] = new JObject { ["type"] = "boolean", ["description"] = "For video media only, estimate and import the dynamic camera track." },
+                ["simulate_free_vram_gb"] = new JObject { ["type"] = "number", ["description"] = "Override detected free VRAM for FlowHMR scheduling." },
+                ["wait_seconds"] = WaitSecondsProperty(10.0, allowAboveLimit: true).Schema
+            };
+            return new JObject
+            {
+                ["type"] = "object",
+                ["properties"] = properties,
+                ["additionalProperties"] = false,
+                ["oneOf"] = new JArray(
+                    new JObject
+                    {
+                        ["required"] = new JArray("media_path", "character"),
+                        ["not"] = new JObject { ["required"] = new JArray("kmb_path") }
+                    },
+                    new JObject
+                    {
+                        ["required"] = new JArray("kmb_path"),
+                        ["not"] = new JObject
+                        {
+                            ["anyOf"] = new JArray(
+                                new JObject { ["required"] = new JArray("media_path") },
+                                new JObject { ["required"] = new JArray("character") },
+                                new JObject { ["required"] = new JArray("enable_camera") },
+                                new JObject { ["required"] = new JArray("simulate_free_vram_gb") },
+                                new JObject { ["required"] = new JArray("wait_seconds") })
+                        }
+                    })
             };
         }
 
