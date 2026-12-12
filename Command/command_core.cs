@@ -1080,7 +1080,8 @@ namespace KimodoUnityBridge.Command
                                 {
                                     ["character"] = trace.Character.Name,
                                     ["clip"] = trace.Animation.Name
-                                })
+                                }),
+                                ["camera"] = DefaultPostGenerationAnalysisCamera()
                             }, allowActiveGenerationRange: true, knownTimelineClip: trace.TimelineClip);
                             result.PostAnalysisJson = analysisResponse.ToString(Formatting.None);
                         }

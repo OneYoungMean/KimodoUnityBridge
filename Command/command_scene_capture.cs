@@ -10,6 +10,18 @@ namespace KimodoUnityBridge.Command
 {
     internal static partial class command_context
     {
+        private static JObject DefaultPostGenerationAnalysisCamera() => new JObject
+        {
+            ["direction"] = new JArray(1f, .75f, -1f),
+            ["orthographic"] = true,
+            ["padding"] = 1.25f,
+            ["resolution"] = new JArray(1920, 1080),
+            ["scope"] = "targets",
+            ["show_grid"] = false,
+            ["show_gizmos"] = false,
+            ["scene_lighting"] = true
+        };
+
         private static JObject RenderSceneAnalysisCapture(
             TimelineSessionRecord session,
             AnalysisSubject subject,

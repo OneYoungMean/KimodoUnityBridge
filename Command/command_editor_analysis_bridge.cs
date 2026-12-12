@@ -120,7 +120,8 @@ namespace KimodoUnityBridge.Command
                         {
                             ["character"] = character.Name,
                             ["clip"] = animation.Name
-                        })
+                        }),
+                        ["camera"] = DefaultPostGenerationAnalysisCamera()
                     }, allowActiveGenerationRange: false);
                 }
                 finally
