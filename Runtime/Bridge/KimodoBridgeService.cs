@@ -41,8 +41,6 @@ namespace KimodoBridge
             public string RuntimeRoot = string.Empty;
             public string LauncherPath = string.Empty;
             public bool? EnableKimodoStaticGraph;
-            public string MocapRepositoryPath = string.Empty;
-            public string FlowHmrPythonPath = string.Empty;
         }
 
         private enum ExistingServerProbeResult
@@ -559,9 +557,7 @@ namespace KimodoBridge
                         processManager.Start(
                             context.LauncherPath,
                             ownerProcessId: Process.GetCurrentProcess().Id,
-                            enableKimodoStaticGraph: context.EnableKimodoStaticGraph,
-                            mocapRepositoryPath: context.MocapRepositoryPath,
-                            flowHmrPythonPath: context.FlowHmrPythonPath);
+                            enableKimodoStaticGraph: context.EnableKimodoStaticGraph);
                         ReportProgress(progress, "Bridge process launched.");
                     }
                     else
@@ -1157,13 +1153,9 @@ namespace KimodoBridge
         {
             string runtimeRoot;
             bool? enableKimodoStaticGraph = null;
-            string mocapRepositoryPath = string.Empty;
-            string flowHmrPythonPath = string.Empty;
 #if UNITY_EDITOR
             runtimeRoot = ResolveEditorRuntimeRootOrThrow();
             enableKimodoStaticGraph = ResolveEditorKimodoStaticGraphEnabled();
-            mocapRepositoryPath = KimodoEditorRuntimeHooks.ResolveMocapRepositoryPath();
-            flowHmrPythonPath = KimodoEditorRuntimeHooks.ResolveFlowHmrPythonPath();
 #else
             runtimeRoot = KimodoRuntimeBootstrapUtility.EnsureRuntimeRootForCurrentMode(
                 Path.GetFullPath(Path.Combine(Application.streamingAssetsPath, "NvlabKimodoQuickServer~")));
@@ -1184,9 +1176,7 @@ namespace KimodoBridge
             {
                 RuntimeRoot = Path.GetFullPath(runtimeRoot),
                 LauncherPath = Path.GetFullPath(launcherPath),
-                EnableKimodoStaticGraph = enableKimodoStaticGraph,
-                MocapRepositoryPath = mocapRepositoryPath,
-                FlowHmrPythonPath = flowHmrPythonPath
+                EnableKimodoStaticGraph = enableKimodoStaticGraph
             };
         }
 

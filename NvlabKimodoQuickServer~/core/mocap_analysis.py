@@ -90,24 +90,14 @@ def analyze_media(kind: str, media_path: str, person: str | None = None,
         raise ValueError(f"Media file exceeds the {MAX_MEDIA_BYTES}-byte limit.")
 
     runtime_root = Path(__file__).resolve().parents[1]
-    flowhmr_root = Path(os.environ.get("KIMODO_FLOWHMR_ROOT") or runtime_root / "vendor" / "FlowHMR").expanduser().resolve()
+    flowhmr_root = (runtime_root / "vendor" / "FlowHMR").resolve()
     flowhmr_models = Path(os.environ.get("KIMODO_FLOWHMR_MODELS_ROOT") or runtime_root / "models" / "FlowHMR").expanduser().resolve()
     checkpoint = ensure_flowhmr_assets(flowhmr_root, model_root=flowhmr_models)
-    configured_python = os.environ.get("KIMODO_FLOWHMR_PYTHON", "").strip()
     current_python = Path(sys.executable).expanduser().resolve()
-    if configured_python:
-        python = Path(configured_python).expanduser().resolve(strict=True)
-        if python != current_python:
-            raise RuntimeError(
-                "FlowHMR must use the QuickServer service interpreter; "
-                f"KIMODO_FLOWHMR_PYTHON={python}, sys.executable={current_python}."
-            )
-    else:
-        # QuickServer and FlowHMR intentionally share the interpreter that
-        # started this service process.
-        python = current_python
+    # QuickServer and FlowHMR share the interpreter that started this service.
+    python = current_python
     if not python.is_file():
-        raise RuntimeError("FlowHMR Python was not found. Set KIMODO_FLOWHMR_PYTHON to its environment Python executable.")
+        raise RuntimeError(f"QuickServer Python was not found: {python}")
 
     worker = Path(__file__).with_name("mocap_worker.py")
     # Respect the same simulated free-VRAM setting used by QuickServer model

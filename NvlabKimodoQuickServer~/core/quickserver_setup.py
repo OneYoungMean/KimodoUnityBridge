@@ -84,18 +84,6 @@ class ProjectPaths:
             return self.venv_dir / "Scripts" / "python.exe"
         return self.venv_dir / "bin" / "python"
 
-    @property
-    def flowhmr_venv_dir(self) -> Path:
-        """Compatibility alias: FlowHMR is hosted in QuickServer's .venv."""
-        return self.venv_dir
-
-    @property
-    def flowhmr_python(self) -> Path:
-        if os.name == "nt":
-            return self.flowhmr_venv_dir / "Scripts" / "python.exe"
-        return self.flowhmr_venv_dir / "bin" / "python"
-
-
 @dataclass
 class SetupCliOptions:
     output_mode: str | None
@@ -269,7 +257,6 @@ def _write_sentinel(paths: ProjectPaths, setup_mode: str, torch_runtime: str) ->
             f'root_dir="{paths.root_dir}"',
             f'source_root="{paths.source_root}"',
             f'venv_python="{paths.venv_python}"',
-            f'flowhmr_python="{paths.flowhmr_python}"',
             "",
         ]
     )
@@ -685,16 +672,6 @@ def _flowhmr_runtime_ready(paths: ProjectPaths) -> bool:
 
 def _setup_flowhmr_env(paths: ProjectPaths, logger: SetupLogger) -> None:
     """Install FlowHMR's raw-video runtime into QuickServer's existing .venv."""
-    configured_python = os.environ.get("KIMODO_FLOWHMR_PYTHON", "").strip()
-    if configured_python:
-        configured_path = Path(configured_python).expanduser().resolve()
-        if not configured_path.is_file():
-            raise SetupError(f"KIMODO_FLOWHMR_PYTHON does not exist: {configured_path}")
-        if configured_path != paths.venv_python.resolve():
-            raise SetupError(
-                "KIMODO_FLOWHMR_PYTHON must point to QuickServer's .venv Python: "
-                f"{paths.venv_python}"
-            )
     source = paths.root_dir / "vendor" / "FlowHMR"
     main_script = source / "run_v2m_demo_generation.py"
     yolox_setup = source / "third_party" / "YOLOX" / "setup.py"
@@ -935,10 +912,9 @@ def run_setup_cli(root_dir: str | os.PathLike[str], options: SetupCliOptions) ->
     sentinel = _read_sentinel(paths.setup_sentinel)
     flowhmr_policy = os.environ.get("KIMODO_SETUP_FLOWHMR", "auto").strip().lower()
     flowhmr_disabled = flowhmr_policy in {"0", "false", "no", "off", "skip"}
-    flowhmr_python_override = os.environ.get("KIMODO_FLOWHMR_PYTHON", "").strip()
     flowhmr_ready = (
         flowhmr_disabled
-        or (not flowhmr_python_override and _flowhmr_runtime_ready(paths))
+        or _flowhmr_runtime_ready(paths)
     )
     base_setup_ready = sentinel.get("setup_mode", "").lower() == requested_mode and paths.venv_python.exists()
     if base_setup_ready and flowhmr_ready:

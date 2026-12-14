@@ -14,8 +14,6 @@ namespace KimodoBridge.Editor
                 IsRuntimeSyncRequired,
                 TrySyncRuntimeRootIfNeeded,
                 ResolveKimodoStaticGraphEnabled,
-                ResolveMocapRepositoryPath,
-                ResolveFlowHmrPythonPath,
                 BootstrapRuntimeRootIfMissing);
         }
 
@@ -29,16 +27,6 @@ namespace KimodoBridge.Editor
         internal static bool ResolveKimodoStaticGraphEnabled()
         {
             return KimodoPlayableClipGenerationSettings.instance.EnableKimodoStaticGraph;
-        }
-
-        internal static string ResolveMocapRepositoryPath()
-        {
-            return KimodoPlayableClipGenerationSettings.instance.MocapRepositoryPath;
-        }
-
-        internal static string ResolveFlowHmrPythonPath()
-        {
-            return KimodoPlayableClipGenerationSettings.instance.FlowHmrPythonPath;
         }
 
         internal static bool BootstrapRuntimeRootIfMissing()

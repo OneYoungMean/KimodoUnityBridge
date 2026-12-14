@@ -18,8 +18,6 @@ class QuickServerSetupTests(unittest.TestCase):
             paths = quickserver_setup.discover_project_paths(root)
 
             self.assertEqual(paths.venv_dir, root / ".venv")
-            self.assertEqual(paths.flowhmr_venv_dir, paths.venv_dir)
-            self.assertEqual(paths.flowhmr_python, paths.venv_python)
 
     def test_setup_flowhmr_uses_shared_python_without_installing_upstream_requirements(self):
         with tempfile.TemporaryDirectory() as temp_dir:

@@ -45,7 +45,7 @@ def ensure_flowhmr_source(root: Path) -> None:
         return
     raise RuntimeError(
         f"FlowHMR source is missing at {root}. The KimodoBridge package should contain vendor/FlowHMR; "
-        "set KIMODO_FLOWHMR_ROOT only when using an external checkout."
+        "restore the packaged vendor/FlowHMR source before running media analysis."
     )
 
 
