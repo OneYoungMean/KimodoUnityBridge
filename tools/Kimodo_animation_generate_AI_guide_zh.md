@@ -68,17 +68,25 @@ Agent 按以下顺序推进。
 
 ### 2.2 Prompt 是动作语义
 
-`prompt` 描述整体动作的可观察特征。当前约定是用一条简短、无逗号的自然语言句子，最好不超过 25 个英文词。它应覆盖动作、阶段、方向或路径、速度、身体状态、接触关系和结束状态。
+`prompt` 描述动作的核心含义。使用一个简短、无逗号的自然语言句子，目标约 14 个英文单词，最多不超过 25 个。按重要性排列信息。
 
-提示词示例
+必选核心内容包括：
+
+1. **动作主体和动作**，例如人物行走。
+2. **方向或路径**，仅当它影响目标结果时加入。
+3. **速度或节奏**，仅当它影响目标结果时加入。
+
+当结束状态会改变动作含义，且结构化约束尚未表达时，再加入结束状态。脚步接触、步幅、姿势、手臂动作和风格属于可选内容，只有用户提出或它们属于验收标准时才写入。不要添加无关语义，也不要为了变长而扩充提示词。具体数值、循环设置和接缝通道写入结构化字段。
+
+精简提示词示例
 
 ```text
-Walk forward slowly with a soft feminine gait relaxed shoulders gentle hip sway alternating foot contacts and a stable upright finish
+A person walks forward at a steady pace
 ```
 
-Prompt 适合表达“柔和”“有女人味”“肩部放松”“髋部摆动适度”等整体风格。世界坐标、精确帧号、目标距离和循环通道应放到结构化字段中。
+只有用户意图确实包含额外动作特质时才加入。世界坐标、精确帧号、目标距离和循环通道写入结构化字段。
 
-“有女人味”不是一个布尔值。Agent 应把它翻译成可以观察的动作特征，例如肩膀放松、手臂摆幅柔和、髋部侧向转移略明显、躯干连续而小幅地摆动，同时保持左右脚交替和身体平衡。
+“有女人味”不是一个布尔值。只有用户明确要求这种风格时，才将它翻译成少量可观察特征，例如肩部放松或手臂摆动柔和。其他接触或平衡细节也只有在用户提出或属于验收标准时才添加。
 
 ### 2.3 Pose、Root 和 Effector
 
@@ -137,6 +145,8 @@ pose.get 取得真实 Pose
 它们的职责不同。`inside` 用于保持或参考动作内部的身体相位，`in` 和 `out` 用于前后接缝。生成前先判断用户要保持的是内部动作风格、边界姿势，还是两者都要。
 
 每个 `*_source_clip` 都可以使用 AnimationClip 名称、`Assets/` 或 `Packages/` 路径、GUID 或 GlobalObjectId。若源动作来自 AnimatorController State，使用对应的 `*_source_state` 对象，提供 `controller`、`layer` 和 `state_path`。State 的 Motion 是 BlendTree 时，还要用 `motion_path` 选择一个叶子 AnimationClip。这个选择不会计算 BlendTree 的混合结果。
+
+循环生成使用已启用 Unity `loopTime` 的 Inside AnimationClip 时，编辑器会先按源 Clip 周期的整数倍扩展工作生成时长。扩展后的时长至少达到 3 秒和目标 Clip 时长中的较大值，生成完成后再裁剪回目标 Timeline Clip 长度。该窗口只用于采样，不修改源资产。非循环源保持原有可用范围。带位移动作中，生成的阶段 2 Root 轨迹继续提供连续路线，Inside 提供采样后的身体动作。若要求最终播放接缝无跳变，建议把目标时长设为源周期的整数倍。
 
 ---
 
@@ -302,16 +312,16 @@ animation.analysis
 }
 ```
 
-`in_place` 表示生成的根节点保持原地动作。它不会自动把角色沿场景路线移动。
+`in_place` 和 `travel` 都会生成带根轨迹、符合人体动力学的动作。`in_place` 只控制最终 AnimationClip 的 XZ 根运动提取设置，让角色播放时留在原地，同时保留生成的根曲线数据。`travel` 保留 Unity 的 XZ 根运动提取。不要把“原动画看起来原地走”当作 Kimodo 能直接生成原地步态的依据。
 
-`duration_seconds` 指 Clip 总时长，不保证固定的步数或步态周期数。原地动作没有独立的数值速度字段，先在 `prompt` 中表达较慢的节奏，再通过 `foot_contacts`、`phase_track` 和播放检查周期是否变长。
+`duration_seconds` 指最终 Clip 总时长。带 Loop 的 Inside 生成会把工作时长扩展为源周期的整数倍，最终输出仍使用这个目标时长。若要求最终播放接缝无跳变，推荐直接把 `duration_seconds` 设为源周期的整数倍。仅当用户提出或验收需要时，才在提示词中描述步幅、节奏、摆臂、姿势或脚步接触。若这些属性属于验收标准，则使用 `foot_contacts`、`phase_track` 和播放进行检查。
 
 ### 5.2 带位移的动作
 
-`locomotion_mode` 为 `travel` 时，必须提供两项信息。
+`locomotion_mode` 为 `travel` 时，可以显式提供轨迹大小和方向。也可以省略，让模型从提示词推断轨迹。
 
-1. `speed_mps` 和 `distance_m` 中的一个，不能同时提供。
-2. `path_start_angle_degrees` 和 `path_end_angle_degrees` 两个路径角度字段。
+1. `speed_mps` 和 `distance_m` 最多提供一个。
+2. 如果提供起止路径角度，两个字段都要提供。
 
 带位移示例
 
@@ -439,15 +449,16 @@ Agent 必须保存完整的 `request_id`、提交的 prompt、seed、约束和�
   "loop_enabled": true,
   "loop_window_frames": 36,
   "loop_sample_count": 4,
-  "loop_seam": ["pose", "RotationY"]
+  "loop_seam": ["RotationY"]
 }
 ```
 
-`loop_window_frames` 和 `loop_sample_count` 使用 60 FPS 帧。`loop_seam` 支持以下值。
+`loop_window_frames` 和 `loop_sample_count` 使用 60 FPS 帧。循环始终约束全身姿势连续。`loop_seam` 只用于选择以下根节点闭合通道。
 
-- `pose` 用于闭合身体姿势。
-- `positionXYZ` 用于闭合根节点位置。
+- `positionX`、`positionY`、`positionZ` 分别闭合根节点对应的位置轴，可任意组合。
 - `RotationY` 用于闭合根节点水平朝向。
+
+例如，角色沿 Unity +Z 方向直线向前走时，可用 `['positionX', 'RotationY']` 闭合横向位置和朝向，同时循环自动保持全身姿势连续，并保留 Z 轴每周期位移。若要固定根节点高度，可额外加入 `positionY`。不要锁住实际前进轴，否则末尾窗口会被拉回起点位置。
 
 只声明需求中确实需要闭合的通道。生成完成后使用 `clip.inspect` 检查 Unity Clip 的 `loop_time`，并用播放检查首尾是否出现跳变。
 
@@ -487,17 +498,18 @@ Agent 必须保存完整的 `request_id`、提交的 prompt、seed、约束和�
 ```
 
 这一步修改的是 Unity Clip 设置。它不替代生成请求中的时长、路径和姿势约束。
+Clip 设置决定 Unity 是否从动画提取 XZ 位移，不保证场景角色的 Transform 一定随之移动。播放端 Animator/Playable 必须消费根运动；若 ALS 通过 CharacterController 自行移动且忽略 Animator 根运动，就要由 ALS 移动逻辑处理轨迹。
 
 ### 7.4 提交前检查互斥关系
 
 schema 或命令前置检查会拒绝以下组合。
 
-- `travel` 必须在 `speed_mps` 与 `distance_m` 中二选一，并同时提供起止路径角度。
+- `speed_mps` 和 `distance_m` 不能同时提供。路径角度必须成对提供，省略后由提示词推断轨迹。
 - `root_path` 不能与速度、距离、路径角度或 `heading_degrees` 同时使用。先选一条轨迹来源。
 - `loop_seam` 只能在 `loop_enabled` 为 `true` 时提供。
-- `travel` 不能使用 `loop_seam` 中的 `positionXYZ`，因为闭合根位置会和净位移冲突。
+- `loop_seam` 的位置轴独立选择。带位移循环应保留实际前进轴，避免末尾窗口被拉回起点；直线 +Z 步行可闭合 `positionX` 和 `RotationY`，并按需闭合 `positionY`。
 - `loop_enabled` 不能与 `out_source_clip` 或 `out_source_state` 同时使用。需要出场接缝时使用 Out 源窗口。
-- 当前 `travel` 必须带速度或距离和路径角度，而 `root_path` 不能与这些路径字段组合。因此复用已分析的 `root_path` 时，请先使用 `in_place`，并用分析和播放检查最终根轨迹。
+- 复用已分析的 `root_path` 时，不能同时提供速度、距离、路径角度或 `heading_degrees`。
 
 把这些检查放在提交前，可以避免用一次异步生成来发现本来可以静态判断的请求错误。
 
@@ -726,7 +738,7 @@ Agent 先整理下表信息。
   "loop_enabled": true,
   "loop_window_frames": 36,
   "loop_sample_count": 4,
-  "loop_seam": ["pose", "RotationY"],
+  "loop_seam": ["RotationY"],
   "output_mode": "auto",
   "output_folder": "Assets/KimodoGeneratedClips",
   "output_name": "Walk_Slow_Feminine",
@@ -854,7 +866,7 @@ animation.analysis
 | --- | --- |
 | 使用 `duration_frames` 作为生成输入 | 使用必填的 `duration_seconds` |
 | 使用嵌套的 `path`、`loop` 或 `constraints` | 使用当前扁平字段，如 `distance_m`、`loop_enabled`、`pose_targets` |
-| 在 `travel` 中同时提交速度和距离 | 两者只选一个，并提供两个路径角度 |
+| 同时提交速度和距离 | 两者只选一个。路径角度成对提供，也可以让提示词推断 |
 | 把 `inside` 写成 `constraints[].inside` | 使用 `inside_source_clip` 及其 `inside_*` 字段 |
 | 把 `root_path` 写成 `{path:{track,index}}` | 使用顶层 `{track,index}`，来源必须是已分析的有效路径 Pose |
 | 把 Timeline 全局帧直接写进生成目标 | 将源帧转换为新 Clip 局部帧 |
@@ -889,7 +901,7 @@ animation.analysis
 
 是否要复用路线？
   是 → animation.analysis → root_trajectory.path → root_path
-  否 → 使用 travel 的路径字段或 in_place
+  否 → 提示词描述路线，并用 locomotion_mode 选择播放时是否提取根运动
 
 生成后
   → 保存 request_id

@@ -62,6 +62,17 @@ namespace KimodoBridge.Editor
             EditorUtility.SetDirty(clip);
         }
 
+        internal static void ApplyLocomotionPlaybackSettings(AnimationClip clip, bool extractPlanarRootMotion)
+        {
+            if (clip == null) return;
+            AnimationClipSettings settings = AnimationUtility.GetAnimationClipSettings(clip);
+            // Keep the authored root curves intact. This only controls whether
+            // Unity extracts XZ displacement from the clip during playback.
+            settings.keepOriginalPositionXZ = !extractPlanarRootMotion;
+            AnimationUtility.SetAnimationClipSettings(clip, settings);
+            EditorUtility.SetDirty(clip);
+        }
+
         public static bool CanApplyClipDirectlyToProfileSkeleton(
             AnimationClip clip,
             GameObject bindingObject,

@@ -68,17 +68,25 @@ Do not guess character names, Clip paths, Timeline paths, or Pose references. Re
 
 ### 2.2 Prompt is action semantics
 
-`prompt` describes observable features of the whole action. Use one short natural-language sentence without commas, preferably no more than 25 English words. Cover the action, phase, direction or path, speed, body state, contact relationship, and ending state.
+`prompt` describes the action's essential meaning. Use one short natural-language sentence without commas, aiming for about 14 English words and never exceeding 25. Order information by importance.
 
-Example prompt
+Required core fields are:
+
+1. **Actor and action**, such as a person walking.
+2. **Direction or path**, when it matters to the requested result.
+3. **Pace or timing**, when it matters to the requested result.
+
+Add an ending state when it changes the action's meaning and is not already represented by structured constraints. Details such as foot contacts, stride, posture, arm motion, and style are optional. Include them only when the user requests them or they are acceptance criteria. Do not add unrelated details or make the prompt longer for its own sake. Put exact values, loop settings, and seam channels in structured fields.
+
+Compact example prompt
 
 ```text
-Walk forward slowly with a soft feminine gait relaxed shoulders gentle hip sway alternating foot contacts and a stable upright finish
+A person walks forward at a steady pace
 ```
 
-Use Prompt for overall qualities such as softness, feminine expression, relaxed shoulders, and moderate hip sway. Put world coordinates, exact frame numbers, target distances, and loop channels in structured fields.
+Add optional qualities only when they are part of the user's intent. Put world coordinates, exact frame numbers, target distances, and loop channels in structured fields.
 
-“Feminine” is not a Boolean. Translate it into observable movement features such as relaxed shoulders, a soft arm swing, a slightly clearer lateral hip transfer, and a continuous small torso sway, while preserving alternating foot contacts and balance.
+“Feminine” is not a Boolean. When the user specifically requests that style, translate it into a small number of observable movement features such as relaxed shoulders or a soft arm swing. Preserve other contacts or balance details only when they are also requested or required for acceptance.
 
 ### 2.3 Pose, Root, and Effector
 
@@ -137,6 +145,8 @@ Obtain actual muscle channel names from current Pose data or the live schema. Do
 Their roles differ. `inside` preserves or references internal action phase. `in` and `out` handle the two seams. Before generation, decide whether the user wants to preserve internal style, boundary poses, or both.
 
 Each `*_source_clip` can use an AnimationClip name, an `Assets/` or `Packages/` path, a GUID, or a GlobalObjectId. If the source is an AnimatorController State, use the corresponding `*_source_state` object with `controller`, `layer`, and `state_path`. If the State Motion is a BlendTree, also provide `motion_path` to select a leaf AnimationClip. This selection does not calculate the BlendTree blend result.
+
+For loop generation with an Inside AnimationClip whose Unity `loopTime` setting is enabled, the editor first expands the working generation horizon to an integer number of source cycles. The working duration reaches at least the larger of three seconds and the target Clip duration, then the generated result is cropped back to the target Timeline Clip length. This virtual window does not change the source asset. Leave non-looping sources on their available range. During locomotion, the generated Stage 2 root trajectory remains the continuous travel path while Inside supplies the sampled body motion. Recommend a target duration that is an integer multiple of the source cycle when seamless final playback is required.
 
 ---
 
@@ -302,16 +312,16 @@ Minimal in-place request:
 }
 ```
 
-`in_place` keeps the generated root in place. It does not move the character along a scene route.
+Both `in_place` and `travel` generate a root trajectory for physically plausible locomotion. `in_place` only changes the final AnimationClip XZ root-motion extraction setting, keeping the character in place during playback while retaining the generated root curves. `travel` leaves Unity's XZ root-motion extraction enabled. Do not assume that a source Clip that appears to walk in place means Kimodo can generate a plausible stationary gait directly.
 
-`duration_seconds` is the total Clip duration. It does not guarantee a fixed number of steps or gait cycles. In-place motion has no separate numeric speed field. Express a slower rhythm in the `prompt`, then use `foot_contacts`, `phase_track`, and playback to check whether the cycle is slower.
+`duration_seconds` is the final Clip duration. Looping Inside generation may expand the working duration to whole source cycles before cropping back to this target duration. Recommend an integer multiple of the source cycle when seamless final playback is required. Mention stride, cadence, arm swing, posture, or contacts only when requested or required for acceptance. Use `foot_contacts`, `phase_track`, and playback checks when those properties are acceptance criteria.
 
 ### 5.2 Motion with travel
 
-When `locomotion_mode` is `travel`, provide both items below.
+When `locomotion_mode` is `travel`, trajectory magnitude and direction can be specified explicitly or inferred from the prompt.
 
-1. Provide exactly one of `speed_mps` and `distance_m`.
-2. Provide both `path_start_angle_degrees` and `path_end_angle_degrees`.
+1. Provide at most one of `speed_mps` and `distance_m`.
+2. If either path angle is supplied, provide both.
 
 Example:
 
@@ -437,15 +447,16 @@ Looping uses flat fields.
   "loop_enabled": true,
   "loop_window_frames": 36,
   "loop_sample_count": 4,
-  "loop_seam": ["pose", "RotationY"]
+  "loop_seam": ["RotationY"]
 }
 ```
 
-`loop_window_frames` and `loop_sample_count` use 60 FPS frames. `loop_seam` supports:
+`loop_window_frames` and `loop_sample_count` use 60 FPS frames. Loop generation always constrains full-body pose continuity. `loop_seam` only selects root closure channels:
 
-- `pose` for closing body pose.
-- `positionXYZ` for closing root position.
+- `positionX`, `positionY`, and `positionZ` for closing the corresponding root position axes independently. They can be combined as needed.
 - `RotationY` for closing horizontal root heading.
+
+For a straight walk along Unity +Z, `['positionX', 'RotationY']` closes lateral position and heading while loop generation maintains full-body pose continuity and preserves per-cycle Z displacement. Add `positionY` to hold root height. Leave the actual travel axis unlocked or the tail window will be pulled back toward the starting position.
 
 Declare only channels that really need to close. After generation, use `clip.inspect` to check Unity Clip `loop_time`, and use playback to check for an endpoint jump.
 
@@ -485,17 +496,18 @@ When a completed asset needs different Loop or root-motion settings, use `clip.s
 ```
 
 This changes Unity Clip settings. It does not replace duration, path, or pose constraints in the generation request.
+Clip settings control whether Unity extracts XZ displacement. They do not guarantee that the scene character Transform will move. The playback Animator/Playable must consume root motion. If ALS moves through its CharacterController and ignores Animator root motion, its movement logic must consume the trajectory.
 
 ### 7.4 Mutual exclusions before submission
 
 Schema or preflight checks reject these combinations.
 
-- `travel` requires exactly one of `speed_mps` and `distance_m`, plus both path-angle fields.
+- `speed_mps` and `distance_m` are mutually exclusive. Path angles must be supplied together, and may be omitted when the prompt should determine the route.
 - `root_path` cannot be combined with speed, distance, path angles, or `heading_degrees`. Choose one trajectory source.
 - `loop_seam` can be provided only when `loop_enabled` is `true`.
-- `travel` cannot use `positionXYZ` in `loop_seam`, because a closed root position conflicts with net displacement.
+- `loop_seam` position axes are selected independently. For traveling loops, leave the actual travel axis unlocked to avoid pulling the tail window back toward the starting position. A straight +Z walk can close `positionX` and `RotationY`, with `positionY` as needed.
 - `loop_enabled` cannot be combined with `out_source_clip` or `out_source_state`. Use the Out source window for an exit seam.
-- Current `travel` requires speed or distance and path angles, while `root_path` cannot be combined with those path fields. When reusing an analyzed `root_path`, use `in_place` first and inspect the resulting root trajectory and playback.
+- A reusable `root_path` cannot be combined with speed, distance, path angles, or `heading_degrees`.
 
 Perform these checks before submission so a static request error does not consume an asynchronous generation attempt.
 
@@ -724,7 +736,7 @@ For an in-place loop, use a request like this.
   "loop_enabled": true,
   "loop_window_frames": 36,
   "loop_sample_count": 4,
-  "loop_seam": ["pose", "RotationY"],
+  "loop_seam": ["RotationY"],
   "output_mode": "auto",
   "output_folder": "Assets/KimodoGeneratedClips",
   "output_name": "Walk_Slow_Feminine",
@@ -852,7 +864,7 @@ A new seed or a new `completed` status is not evidence of improvement. Keep the 
 | --- | --- |
 | Use `duration_frames` as generation input | Use required `duration_seconds`. |
 | Use nested `path`, `loop`, or `constraints` | Use current flat fields such as `distance_m`, `loop_enabled`, and `pose_targets`. |
-| Submit speed and distance together in `travel` | Choose one and provide both path angles. |
+| Submit speed and distance together | Choose one. Supply both path angles together, or let the prompt determine the route. |
 | Write `inside` as `constraints[].inside` | Use `inside_source_clip` and its `inside_*` fields. |
 | Write `root_path` as `{path:{track,index}}` | Use top-level `{track,index}` from a valid analyzed path Pose. |
 | Put Timeline-global frames directly in generation targets | Convert source frames to new Clip local frames. |
@@ -887,7 +899,7 @@ Are exact poses or hand and foot positions required?
 
 Should a route be reused?
   Yes → animation.analysis → root_trajectory.path → root_path
-  No → use travel path fields or in_place
+  No → describe the route in the prompt and use locomotion_mode to choose root-motion extraction during playback
 
 After generation
   → save request_id

@@ -614,7 +614,7 @@ namespace KimodoUnityBridge.Command
                     new JObject
                     {
                         ["type"] = "inside",
-                        ["description"] = "Body poses from the original AnimationClip over the overlapping time range. Post Apply uses Stage 2 root XZ and Yaw while preserving source height, Pitch/Roll, and body poses. Inside remains active with Loop.",
+                        ["description"] = "Body poses sampled from the original AnimationClip. For looped generation, an AnimationClip with loopTime enabled is sampled cyclically to fill the requested duration; non-looping sources use only their available overlap. The source asset is not modified. Post Apply uses Stage 2 root XZ and Yaw while preserving source height, Pitch/Roll, and body poses.",
                         ["shape"] = InsideConstraintSchema()
                     },
                     new JObject
@@ -639,7 +639,7 @@ namespace KimodoUnityBridge.Command
                     "Keep point frames distinct from root_path sample frames.",
                     "Use in_source_clip and out_source_clip with their corresponding window, sample, and post-apply fields. Source character defaults to the generation character.",
                     "Outside window_frames and source.frame use 60 FPS. Windows round up to model frames; sample_count maps to distinct model frames. One sample uses the seam; multiple samples include both endpoints.",
-                    "Outside windows use available source Clip frames and preserve the requested output duration. The separate inside constraint samples the original AnimationClip over its overlapping range; post_apply uses Stage 2 root XZ and Yaw while retaining height, Pitch/Roll, and body poses.",
+                    "Outside windows use available source Clip frames and preserve the requested output duration. Inside samples the original AnimationClip over its available range, or repeats a loopTime-enabled source cyclically across the requested duration when generating a loop; post_apply uses Stage 2 root XZ and Yaw while retaining height, Pitch/Roll, and body poses.",
                     "inout_sampling is returned after generation completes, with source-local and Timeline-global 60 FPS sample frames, output/runtime model frames, model-frame context counts and the exclusive model-frame crop range. Padding/cropping is automatic; the final requested duration is preserved."
                 }
             };
@@ -1004,9 +1004,11 @@ namespace KimodoUnityBridge.Command
                 playableClip.randomSeed = false;
                 playableClip.seed = seed;
                 playableClip.generateLoop = loopRequested;
-                playableClip.loopSeamChannels = effectiveLoopObject?["seam_channels"] is JArray seamChannels
-                    ? seamChannels.Values<string>().ToArray()
-                    : null;
+                playableClip.locomotionMode = (KimodoLocomotionMode)Enum.Parse(
+                    typeof(KimodoLocomotionMode),
+                    string.Equals(arguments.Value<string>("locomotion_mode_public"), "in_place", StringComparison.Ordinal)
+                        ? "InPlace"
+                        : "Travel");
                 playableClip.loopWindowFrames60 = loopWindowFrames60;
                 playableClip.loopWindowSampleCount = loopWindowSampleCount;
                 playableClip.loopLockPositionX = loopLockPositionX;
@@ -1015,6 +1017,21 @@ namespace KimodoUnityBridge.Command
                 playableClip.loopLockRotationX = loopLockRotationX;
                 playableClip.loopLockRotationY = loopLockRotationY;
                 playableClip.loopLockRotationZ = loopLockRotationZ;
+                // The playable clip's six visible loop-lock fields are the
+                // canonical representation. Normalize seam-channel inputs
+                // into those fields so a later Inspector generation cannot
+                // inherit an invisible override.
+                if (effectiveLoopObject?["seam_channels"] is JArray seamChannels)
+                {
+                    HashSet<string> channels = new HashSet<string>(
+                        seamChannels.Values<string>(), StringComparer.Ordinal);
+                    playableClip.loopLockPositionX = channels.Contains("positionX");
+                    playableClip.loopLockPositionY = channels.Contains("positionY");
+                    playableClip.loopLockPositionZ = channels.Contains("positionZ");
+                    playableClip.loopLockRotationX = false;
+                    playableClip.loopLockRotationY = channels.Contains("RotationY");
+                    playableClip.loopLockRotationZ = false;
+                }
                 playableClip.overridePathAngle = overridePathAngle;
                 playableClip.pathBeginAngleDegrees = pathBeginAngleDegrees;
                 playableClip.pathEndAngleDegrees = pathEndAngleDegrees;

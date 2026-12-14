@@ -20,6 +20,7 @@ namespace KimodoBridge.Editor
         private SerializedProperty diffusionSteps;
         private SerializedProperty randomProp;
         private SerializedProperty seed;
+        private SerializedProperty locomotionModeProp;
         private SerializedProperty generateLoopProp;
         private SerializedProperty loopLockPositionXProp;
         private SerializedProperty loopLockPositionYProp;
@@ -137,6 +138,7 @@ namespace KimodoBridge.Editor
             diffusionSteps = serializedObject.FindProperty("diffusionSteps");
             randomProp = serializedObject.FindProperty("randomSeed");
             seed = serializedObject.FindProperty("seed");
+            locomotionModeProp = serializedObject.FindProperty("locomotionMode");
             generateLoopProp = serializedObject.FindProperty("generateLoop");
             loopLockPositionXProp = serializedObject.FindProperty("loopLockPositionX");
             loopLockPositionYProp = serializedObject.FindProperty("loopLockPositionY");
@@ -257,6 +259,12 @@ namespace KimodoBridge.Editor
         {
             EditorGUILayout.LabelField("Generate Motion", EditorStyles.boldLabel);
             EditorGUILayout.BeginVertical("box");
+            if (locomotionModeProp != null)
+            {
+                EditorGUILayout.PropertyField(
+                    locomotionModeProp,
+                    new GUIContent("Locomotion", "Generate a root trajectory for locomotion. In Place keeps the trajectory curves but bakes XZ displacement into the pose. Travel lets Unity extract planar root motion."));
+            }
             bool isArdy = KimodoGenerationInspectorGui.IsArdy(bridgeModelName?.stringValue);
             if (bridgeModelName != null)
             {

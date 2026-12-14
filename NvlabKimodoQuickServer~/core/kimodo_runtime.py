@@ -1298,8 +1298,8 @@ def _normalize_stage_plan(request: dict[str, Any]) -> dict[str, Any] | None:
     if seam_channels is not None:
         if (not isinstance(seam_channels, list) or not seam_channels or
                 len(set(seam_channels)) != len(seam_channels) or
-                any(value not in ("pose", "positionXYZ", "RotationY") for value in seam_channels)):
-            raise ValueError("stage_plan.loop.seam_channels must contain unique pose, positionXYZ, or RotationY values.")
+                any(value not in ("positionX", "positionY", "positionZ", "RotationY") for value in seam_channels)):
+            raise ValueError("stage_plan.loop.seam_channels must contain unique positionX, positionY, positionZ, or RotationY values. Body pose continuity is always enabled for loops.")
     if loop.get("enabled") and loop.get("sample_count", 2) > loop.get("window_frames", 0):
         raise ValueError("stage_plan.loop.sample_count cannot exceed window_frames.")
     records = parse_constraints(request.get("constraints_json"))
@@ -1658,10 +1658,15 @@ def _loop_clip_constraints(output: dict, model: Any, plan: dict[str, Any], attac
         single_index=window_count - 1,
     )
     source_indices = source_start + np.arange(window_count)
+    seam_channels = loop.get("seam_channels")
+    if seam_channels is None:
+        lock_position_axes = [bool(loop.get(f"lock_position_{axis}", False)) for axis in "xyz"]
+    else:
+        lock_position_axes = [f"position{axis.upper()}" in seam_channels for axis in "xyz"]
     source_root = motion.root_positions[source_start]
     destination_root = motion.root_positions[destination_start].copy()
-    for axis, key in enumerate("xyz"):
-        if loop.get(f"lock_position_{key}", False):
+    for axis in range(3):
+        if lock_position_axes[axis]:
             destination_root[axis] = source_root[axis]
     from scipy.spatial.transform import Rotation
 
@@ -1686,7 +1691,6 @@ def _loop_clip_constraints(output: dict, model: Any, plan: dict[str, Any], attac
         local_rot_quats=motion.local_rot_quats[source_indices].copy(),
         foot_contacts=motion.foot_contacts[source_indices].copy() if motion.foot_contacts is not None else None,
     )
-    seam_channels = loop.get("seam_channels")
     if seam_channels is None:
         # Inspector-authored requests retain their pre-existing full-mask behavior.
         mask = {
@@ -1700,11 +1704,12 @@ def _loop_clip_constraints(output: dict, model: Any, plan: dict[str, Any], attac
             ],
         }
     else:
-        lock_pose = "pose" in seam_channels
-        lock_root_position = "positionXYZ" in seam_channels
+        # Body pose continuity is an invariant of loop generation. The
+        # explicit seam channel list only configures optional root channels.
+        lock_pose = True
         lock_root_heading = "RotationY" in seam_channels
         mask = {
-            "root_position": [lock_root_position] * 3,
+            "root_position": [f"position{axis.upper()}" in seam_channels for axis in "xyz"],
             "root_heading": lock_root_heading,
             "root_rotation": False,
             "joints": [

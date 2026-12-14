@@ -95,22 +95,32 @@ namespace KimodoBridge.Editor
             {
                 using (cache)
                 {
+                    var samples = new BoneSample[sampleTimes.Count];
+                    var clampedTimes = new double[sampleTimes.Count];
+                    int[] evaluationOrder = new int[sampleTimes.Count];
+                    for (int frame = 0; frame < sampleTimes.Count; frame++)
+                    {
+                        clampedTimes[frame] = Math.Max(0.0, Math.Min(animation.length, sampleTimes[frame]));
+                        evaluationOrder[frame] = frame;
+                    }
+                    Array.Sort(evaluationOrder, (left, right) => clampedTimes[left].CompareTo(clampedTimes[right]));
                     if (!KimodoRetargetClipSamplingUtility.ClipSamplingSession.TryCreate(
                             retargeted, cache, "KimodoInsideSampler",
-                            KimodoRetargetClipSamplingUtility.ClipSamplingMode.RawTransform, out var sampler, out error))
+                            KimodoRetargetClipSamplingUtility.ClipSamplingMode.RawTransform,
+                            out var sampler, out error))
                         throw new InvalidOperationException(error);
                     using (sampler)
                     {
-                        var samples = new BoneSample[sampleTimes.Count];
-                        for (int frame = 0; frame < sampleTimes.Count; frame++)
+                        for (int orderIndex = 0; orderIndex < evaluationOrder.Length; orderIndex++)
                         {
+                            int frame = evaluationOrder[orderIndex];
                             token.ThrowIfCancellationRequested();
                             if (!KimodoRetargetSamplingUtility.TrySampleBoneClipSession(
-                                    sampler, Math.Max(0.0, Math.Min(animation.length, sampleTimes[frame])), out samples[frame], out error))
+                                    sampler, clampedTimes[frame], out samples[frame], out error))
                                 throw new InvalidOperationException(error);
                         }
-                        return EncodeSamples(modelName, cache, samples, frameRate, token, includeFootContacts);
                     }
+                    return EncodeSamples(modelName, cache, samples, frameRate, token, includeFootContacts);
                 }
             }
             finally

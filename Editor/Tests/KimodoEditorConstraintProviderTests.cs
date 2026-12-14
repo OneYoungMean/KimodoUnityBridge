@@ -12,6 +12,52 @@ namespace KimodoUnityBridge.Command.Tests
     public sealed class KimodoEditorConstraintProviderTests
     {
         [Test]
+        public void LoopingInsideSource_RepeatsToFillRequestedTargetWindow()
+        {
+            Assert.That(
+                KimodoTimelineClipConstraintBuilder.ResolveInsideSampleFrameCount(90, 40, repeatLoopingSource: true),
+                Is.EqualTo(90));
+            Assert.That(KimodoTimelineClipConstraintBuilder.ResolveInsideSourceFrame(0, 40, repeatLoopingSource: true), Is.EqualTo(0));
+            Assert.That(KimodoTimelineClipConstraintBuilder.ResolveInsideSourceFrame(39, 40, repeatLoopingSource: true), Is.EqualTo(39));
+            Assert.That(KimodoTimelineClipConstraintBuilder.ResolveInsideSourceFrame(40, 40, repeatLoopingSource: true), Is.EqualTo(0));
+            Assert.That(KimodoTimelineClipConstraintBuilder.ResolveInsideSourceFrame(89, 40, repeatLoopingSource: true), Is.EqualTo(9));
+        }
+
+        [Test]
+        public void LoopingInsideGeneration_UsesWholeCyclesAtLeastThreeSeconds()
+        {
+            Assert.That(
+                KimodoTimelineClipConstraintBuilder.ResolveLoopingInsideGenerationFrameCount(150, 30f, 40),
+                Is.EqualTo(160));
+            Assert.That(
+                KimodoTimelineClipConstraintBuilder.ResolveLoopingInsideGenerationFrameCount(60, 30f, 40),
+                Is.EqualTo(120));
+            Assert.That(
+                KimodoTimelineClipConstraintBuilder.ResolveLoopingInsideGenerationFrameCount(180, 30f, 40),
+                Is.EqualTo(200));
+        }
+
+        [Test]
+        public void LoopingInsideGeneration_UsesSourceCycleCeiling()
+        {
+            Assert.That(
+                KimodoTimelineClipConstraintBuilder.ResolveLoopingInsideGenerationFrameCount(150, 30f, 120),
+                Is.EqualTo(240));
+            Assert.That(
+                KimodoTimelineClipConstraintBuilder.ResolveLoopingInsideGenerationFrameCount(60, 30f, 120),
+                Is.EqualTo(120));
+        }
+
+        [Test]
+        public void NonLoopingInsideSource_UsesOnlyAvailableOverlap()
+        {
+            Assert.That(
+                KimodoTimelineClipConstraintBuilder.ResolveInsideSampleFrameCount(90, 40, repeatLoopingSource: false),
+                Is.EqualTo(40));
+            Assert.That(KimodoTimelineClipConstraintBuilder.ResolveInsideSourceFrame(39, 40, repeatLoopingSource: false), Is.EqualTo(39));
+        }
+
+        [Test]
         public void UiConstraintBuild_DoesNotRejectRootMotionLimit()
         {
             var provider = new KimodoEditorConstraintProvider();
@@ -89,6 +135,54 @@ namespace KimodoUnityBridge.Command.Tests
                 plan = BuildPlan(clip, loop: false, trajectory: true);
                 Assert.That(plan["stage1"], Is.Null);
                 Assert.That(plan["trajectory"]["enabled"].Value<bool>(), Is.True);
+            }
+            finally
+            {
+                Object.DestroyImmediate(clip);
+            }
+        }
+
+        [Test]
+        public void LoopStagePlanUsesOnlyVisibleLoopLockFields()
+        {
+            KimodoPlayableClip clip = ScriptableObject.CreateInstance<KimodoPlayableClip>();
+            try
+            {
+                clip.locomotionMode = KimodoLocomotionMode.InPlace;
+                clip.loopLockPositionX = true;
+                clip.loopLockPositionY = false;
+                clip.loopLockPositionZ = false;
+                clip.loopLockRotationY = true;
+                JObject plan = BuildPlan(clip, loop: true, trajectory: true);
+
+                Assert.That(plan["trajectory"]["enabled"].Value<bool>(), Is.True);
+                Assert.That(plan["loop"]["lock_position_x"].Value<bool>(), Is.True);
+                Assert.That(plan["loop"]["lock_position_y"].Value<bool>(), Is.False);
+                Assert.That(plan["loop"]["lock_position_z"].Value<bool>(), Is.False);
+                Assert.That(plan["loop"]["lock_rotation_y"].Value<bool>(), Is.True);
+                Assert.That(plan["loop"]["seam_channels"], Is.Null,
+                    "Panel generation must use the visible lock fields and must not emit a hidden seam-channel override.");
+            }
+            finally
+            {
+                Object.DestroyImmediate(clip);
+            }
+        }
+
+        [Test]
+        public void LocomotionPlaybackSettingRetainsRootCurveData()
+        {
+            var clip = new AnimationClip();
+            try
+            {
+                clip.SetCurve(string.Empty, typeof(Transform), "m_LocalPosition.x",
+                    AnimationCurve.Linear(0f, 0f, 1f, 1f));
+
+                KimodoEditorClipUtility.ApplyLocomotionPlaybackSettings(clip, extractPlanarRootMotion: false);
+
+                Assert.That(AnimationUtility.GetAnimationClipSettings(clip).keepOriginalPositionXZ, Is.True);
+                Assert.That(AnimationUtility.GetEditorCurve(clip,
+                    EditorCurveBinding.FloatCurve(string.Empty, typeof(Transform), "m_LocalPosition.x")), Is.Not.Null);
             }
             finally
             {

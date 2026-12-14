@@ -91,7 +91,7 @@ namespace KimodoBridge.Editor.Tests
                     ["enabled"] = true,
                     ["window_frames"] = 30,
                     ["sample_count"] = 5,
-                    ["seam_channels"] = new JArray("pose", "RotationY")
+                    ["seam_channels"] = new JArray("RotationY")
                 }
             };
             JObject request = SendSingleRequest(

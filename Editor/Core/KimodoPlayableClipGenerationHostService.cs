@@ -50,10 +50,22 @@ namespace KimodoBridge.Editor
             int targetFrameCount = Mathf.Max(
                 KimodoMotionModelProfiles.MinGenerationFrames,
                 KimodoFrameTimeUtility.SecondsToFrameCount(targetDurationSeconds, targetFrameRate));
-            // Keep the backend request at the requested length. Short clips may
-            // still receive context frames below, but are no longer expanded to
-            // a separate minimum generation duration.
             int generationFrameCount = targetFrameCount;
+            if (KimodoTimelineClipConstraintBuilder.TryResolveLoopingInsideSource(
+                    clip, timelineClip, targetFrameRate, out AnimationClip insideAnimation,
+                    out int insideCycleFrameCount))
+            {
+                generationFrameCount = KimodoTimelineClipConstraintBuilder.ResolveLoopingInsideGenerationFrameCount(
+                    targetFrameCount, targetFrameRate, insideCycleFrameCount);
+                if (generationFrameCount > targetFrameCount)
+                {
+                    Debug.Log(
+                        $"[Kimodo][Inside] Looping source '{insideAnimation.name}' has {insideCycleFrameCount} " +
+                        $"cycle frames. Expanding generation from {targetFrameCount} to {generationFrameCount} " +
+                        "frames, then cropping to the Timeline clip length.",
+                        clip);
+                }
+            }
             bool isLoopGeneration = clip.generateLoop;
             int contextBefore = 0;
             int contextAfter = 0;
@@ -140,7 +152,16 @@ namespace KimodoBridge.Editor
                 !disableTimelineInOut &&
                     (clip.insideConstraintEnabled || clip.inOutConstraintMode == KimodoInOutConstraintMode.Outside) &&
                     (externalConstraint?.Enabled != true || externalConstraint.IncludeTimelineConstraints),
-                token);
+                token,
+                insideTargetFrameCount: generationFrameCount);
+            if (clip.locomotionMode != KimodoLocomotionMode.None)
+            {
+                foreach (KimodoClipConstraint inside in clipConstraints.Where(item =>
+                    string.Equals(item.purpose, "inside", StringComparison.OrdinalIgnoreCase)))
+                {
+                    inside.postApply = true;
+                }
+            }
             KimodoPlayableClipGenerationSettings settings = KimodoPlayableClipGenerationSettings.instance;
             var request = new KimodoEditorGenerateRequest(
                 () => KimodoTimelineGenerationOutputPlanner.CreateTargetClip(clip),
@@ -177,7 +198,8 @@ namespace KimodoBridge.Editor
                     ? Mathf.Clamp01(clip.ardyHistoryWeight)
                     : (double?)null
             };
-            bool hasTrajectory = clip.overridePathAngle || clip.overridePathDistance || clip.overrideHeading || clip.splinePathEnabled;
+            bool hasTrajectory = clip.locomotionMode != KimodoLocomotionMode.None ||
+                clip.overridePathAngle || clip.overridePathDistance || clip.overrideHeading || clip.splinePathEnabled;
             request.StagePlanJson = BuildBackendStagePlanJson(
                 clip,
                 request.EffectiveBackendRuntimeFrameCount,
@@ -231,8 +253,6 @@ namespace KimodoBridge.Editor
                     ["lock_rotation_z"] = clip.loopLockRotationZ
                 }
             };
-            if (clip.loopSeamChannels != null)
-                plan["loop"]["seam_channels"] = new JArray(clip.loopSeamChannels);
             return plan.ToString(Newtonsoft.Json.Formatting.None);
         }
 
@@ -295,6 +315,12 @@ namespace KimodoBridge.Editor
                 // Root Transform Rotation > Bake Into Pose is authoritative
                 // on the final asset presented by the Inspector.
                 KimodoEditorClipUtility.ApplyRootOrientationBakeSetting(result.GeneratedClip);
+                if (clip.locomotionMode != KimodoLocomotionMode.None)
+                {
+                    KimodoEditorClipUtility.ApplyLocomotionPlaybackSettings(
+                        result.GeneratedClip,
+                        clip.locomotionMode == KimodoLocomotionMode.Travel);
+                }
 
                 ResetTimelineTimeScaleAfterGeneration(request);
                 result.ConstraintLoss = KimodoGenerationConstraintHipsComparer.Compare(

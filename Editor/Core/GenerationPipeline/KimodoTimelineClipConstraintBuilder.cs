@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using TimelineInject;
+using UnityEditor;
 using UnityEngine;
 using UnityEngine.Playables;
 using UnityEngine.Timeline;
@@ -18,7 +19,8 @@ namespace KimodoBridge.Editor
             int runtimeTrimStartFrame,
             int targetFrameCount,
             bool includeTimelineInConstraint,
-            CancellationToken token)
+            CancellationToken token,
+            int insideTargetFrameCount = -1)
         {
             var result = new List<KimodoClipConstraint>();
             if (playableClip == null || timelineClip == null || targetFrameCount <= 0 || frameRate <= 0f ||
@@ -29,6 +31,9 @@ namespace KimodoBridge.Editor
 
             if (playableClip.insideConstraintEnabled)
             {
+                int resolvedInsideTargetFrameCount = insideTargetFrameCount > 0
+                    ? insideTargetFrameCount
+                    : targetFrameCount;
                 AnimationClip directAnimation = playableClip.insideConstraintSourceClip;
                 TimelineClip sourceClip = directAnimation == null
                     ? ResolveInsideSourceClip(playableClip, context)
@@ -41,13 +46,16 @@ namespace KimodoBridge.Editor
                         : (sourceClip.asset as AnimationPlayableAsset)?.clip;
                     if (animation == null) throw new InvalidOperationException("Inside requires an original AnimationClip.");
                     int availableFrames = Mathf.Max(0, Mathf.FloorToInt(animation.length * frameRate + 1e-5f));
-                    int sampleFrames = Mathf.Min(targetFrameCount, availableFrames);
+                    bool repeatLoopingSource = playableClip.generateLoop &&
+                        AnimationUtility.GetAnimationClipSettings(animation).loopTime;
+                    int sampleFrames = ResolveInsideSampleFrameCount(
+                        resolvedInsideTargetFrameCount, availableFrames, repeatLoopingSource);
                     if (sampleFrames <= 0)
                         throw new InvalidOperationException("Inside ClipConstraint source has no sampleable frames.");
-                    if (availableFrames != targetFrameCount)
+                    if (availableFrames != resolvedInsideTargetFrameCount && !repeatLoopingSource)
                         Debug.LogWarning(
                             $"[Kimodo][Inside] Reference clip has {availableFrames} frames while generation requests " +
-                            $"{targetFrameCount}; only the overlapping range will be constrained.",
+                            $"{resolvedInsideTargetFrameCount}; only the overlapping range will be constrained.",
                             playableClip);
 
                     var times = new double[sampleFrames];
@@ -55,10 +63,13 @@ namespace KimodoBridge.Editor
                     for (int frame = 0; frame < sampleFrames; frame++)
                     {
                         targetFrames.Add(runtimeTrimStartFrame + frame);
-                        times[frame] = (sourceClip != null ? sourceClip.start : 0.0) + frame / (double)frameRate;
+                        int sourceFrame = ResolveInsideSourceFrame(frame, availableFrames, repeatLoopingSource);
+                        times[frame] = sourceFrame / (double)frameRate;
                     }
                     KimodoClipConstraint inside = sourceClip != null
-                        ? BuildConstraint(sourceClip, modelName, times, targetFrames, frameRate, "inside", token, originalAnimation: true)
+                        ? BuildConstraint(
+                            sourceClip, modelName, times, targetFrames, frameRate, "inside", token,
+                            originalAnimation: true, sourceAvatar: ResolveSourceAvatar(context))
                         : BuildConstraint(
                             animation,
                             ResolveSourceAvatar(context),
@@ -127,6 +138,80 @@ namespace KimodoBridge.Editor
             return result;
         }
 
+        internal static int ResolveLoopingInsideGenerationFrameCount(
+            int targetFrameCount,
+            float frameRate,
+            int insideCycleFrameCount,
+            double minimumDurationSeconds = 3.0)
+        {
+            if (targetFrameCount <= 0 || frameRate <= 0f || insideCycleFrameCount <= 0 ||
+                double.IsNaN(minimumDurationSeconds) || double.IsInfinity(minimumDurationSeconds) ||
+                minimumDurationSeconds < 0.0)
+            {
+                return Math.Max(0, targetFrameCount);
+            }
+
+            int minimumFrameCount = Mathf.Max(
+                targetFrameCount,
+                KimodoFrameTimeUtility.SecondsToFrameCount(minimumDurationSeconds, frameRate));
+            int cycleCount = Mathf.Max(1, Mathf.CeilToInt(minimumFrameCount / (float)insideCycleFrameCount));
+            long expanded = (long)cycleCount * insideCycleFrameCount;
+            return expanded >= int.MaxValue ? int.MaxValue : Mathf.Max(targetFrameCount, (int)expanded);
+        }
+
+        internal static bool TryResolveLoopingInsideSource(
+            KimodoPlayableClip playableClip,
+            TimelineClip timelineClip,
+            float frameRate,
+            out AnimationClip animation,
+            out int cycleFrameCount)
+        {
+            animation = null;
+            cycleFrameCount = 0;
+            if (playableClip == null || timelineClip == null || !playableClip.insideConstraintEnabled ||
+                !playableClip.generateLoop || frameRate <= 0f ||
+                !KimodoInOutConstraintAdapter.TryResolveTimelineContext(
+                    timelineClip, out KimodoTimelineInOutConstraintContext context, out _))
+            {
+                return false;
+            }
+
+            AnimationClip directAnimation = playableClip.insideConstraintSourceClip;
+            TimelineClip sourceClip = directAnimation == null
+                ? ResolveInsideSourceClip(playableClip, context)
+                : null;
+            animation = directAnimation != null
+                ? directAnimation
+                : (sourceClip?.asset as AnimationPlayableAsset)?.clip;
+            if (animation == null || !AnimationUtility.GetAnimationClipSettings(animation).loopTime)
+            {
+                animation = null;
+                return false;
+            }
+
+            cycleFrameCount = Mathf.Max(0, Mathf.FloorToInt(animation.length * frameRate + 1e-5f));
+            if (cycleFrameCount <= 0)
+            {
+                animation = null;
+                return false;
+            }
+
+            return true;
+        }
+
+        internal static int ResolveInsideSampleFrameCount(int targetFrameCount, int availableFrames, bool repeatLoopingSource)
+        {
+            if (targetFrameCount <= 0 || availableFrames <= 0) return 0;
+            return repeatLoopingSource ? targetFrameCount : Mathf.Min(targetFrameCount, availableFrames);
+        }
+
+        internal static int ResolveInsideSourceFrame(int targetFrame, int availableFrames, bool repeatLoopingSource)
+        {
+            if (targetFrame < 0) throw new ArgumentOutOfRangeException(nameof(targetFrame));
+            if (availableFrames <= 0) throw new ArgumentOutOfRangeException(nameof(availableFrames));
+            return repeatLoopingSource ? targetFrame % availableFrames : targetFrame;
+        }
+
         private static TimelineClip ResolveInsideSourceClip(
             KimodoPlayableClip playableClip,
             KimodoTimelineInOutConstraintContext context)
@@ -189,12 +274,19 @@ namespace KimodoBridge.Editor
             float frameRate,
             string purpose,
             CancellationToken token,
-            bool originalAnimation = false)
+            bool originalAnimation = false,
+            Avatar sourceAvatar = null)
         {
             return new KimodoClipConstraint
             {
                 motionBytes = originalAnimation
-                    ? KimodoClipConstraintEncoder.EncodeOriginalAnimation(sourceClip, modelName, times.Count, frameRate, token)
+                    ? KimodoClipConstraintEncoder.EncodeOriginalAnimationAtTimes(
+                        (sourceClip?.asset as AnimationPlayableAsset)?.clip,
+                        sourceAvatar,
+                        modelName,
+                        times,
+                        frameRate,
+                        token)
                     : KimodoClipConstraintEncoder.EncodeTimelineAtTimes(
                     sourceClip, modelName, times, frameRate, token,
                     KimodoMotionModelProfiles.TryGetArdy(modelName, out _)),

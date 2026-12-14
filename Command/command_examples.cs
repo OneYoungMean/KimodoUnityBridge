@@ -52,8 +52,8 @@ namespace KimodoUnityBridge.Command
                 case GenerateAnimationCommand: return new JArray(
                     Example("Submit one Clip request; use the returned request_id with generation.get.",
                         @"{'character':'<character>','prompt':'<short action for one Clip>','duration_seconds':2.0,'locomotion_mode':'travel','speed_mps':1.2,'path_start_angle_degrees':0,'path_end_angle_degrees':0}"),
-                    Example("Generate an in-place Clip with explicit loop closure channels.",
-                        @"{'character':'<character>','prompt':'<short action for one Clip>','duration_seconds':2.0,'locomotion_mode':'in_place','loop_enabled':true,'loop_seam':['pose','RotationY']}") );
+                    Example("Generate an in-place Clip with body pose continuity and a root-yaw seam lock.",
+                        @"{'character':'<character>','prompt':'<short action for one Clip>','duration_seconds':2.0,'locomotion_mode':'in_place','loop_enabled':true,'loop_seam':['RotationY']}") );
                 case GenerateRawCommand: return Examples("Replay the exact backend request returned by generation.get(include_request_json=true).",
                     @"{'character':'<character>','request_json':{'cmd':'generate','prompt':'walk forward','duration':2.0,'output_format':'kmb_v1'}}");
                 case PoseGetCommand: return new JArray(

@@ -369,8 +369,10 @@ namespace KimodoUnityBridge.Command.Tests
             Assert.That(inputSchema["properties"]?["loop_window_frames"]?.Value<int>("default"), Is.EqualTo(30));
             Assert.That(inputSchema["properties"]?["loop_sample_count"]?.Value<int>("default"), Is.EqualTo(2));
             JObject seam = (JObject)inputSchema["properties"]?["loop_seam"];
-            CollectionAssert.AreEquivalent(new[] { "pose", "positionXYZ", "RotationY" },
+            CollectionAssert.AreEquivalent(new[] { "positionX", "positionY", "positionZ", "RotationY" },
                 seam?["items"]?["enum"]?.Values<string>());
+            Assert.That(CommandInputSchemaValidator.TryValidate(seam, new JArray("pose"), out _), Is.False,
+                "Loop pose continuity is intrinsic and must not be exposed as an optional channel.");
             Assert.That(inputSchema["properties"]?["speed_mps"]?["minimum"]?.Value<int>(), Is.EqualTo(0));
             Assert.That(inputSchema["properties"]?["distance_m"]?["minimum"]?.Value<int>(), Is.EqualTo(0));
             Assert.That(generate["inputSchema"]?["properties"]?["analyze"]?.Value<string>("type"), Is.EqualTo("boolean"));
@@ -448,11 +450,9 @@ namespace KimodoUnityBridge.Command.Tests
             MethodInfo normalize = context.GetMethod("NormalizeFlatGenerateArguments", BindingFlags.Static | BindingFlags.NonPublic);
             Assert.That(normalize, Is.Not.Null);
 
-            JObject missingAngles = FlatGenerationArguments();
-            missingAngles["locomotion_mode"] = "travel";
-            missingAngles["distance_m"] = 2.4;
-            Assert.That(InvokePrivateError(normalize, missingAngles).Message,
-                Does.Contain("cannot be inferred").And.Contain("path_start_angle_degrees"));
+            JObject inferredPath = FlatGenerationArguments();
+            inferredPath["locomotion_mode"] = "travel";
+            Assert.DoesNotThrow(() => normalize.Invoke(null, new object[] { inferredPath }));
 
             JObject mutuallyExclusive = FlatGenerationArguments();
             mutuallyExclusive["locomotion_mode"] = "travel";
@@ -460,25 +460,27 @@ namespace KimodoUnityBridge.Command.Tests
             mutuallyExclusive["distance_m"] = 2.4;
             mutuallyExclusive["path_start_angle_degrees"] = 0;
             mutuallyExclusive["path_end_angle_degrees"] = 0;
-            Assert.That(InvokePrivateError(normalize, mutuallyExclusive).Message, Does.Contain("exactly one"));
-
-            JObject inPlaceDistance = FlatGenerationArguments();
-            inPlaceDistance["locomotion_mode"] = "in_place";
-            inPlaceDistance["distance_m"] = 0.25;
-            Assert.That(InvokePrivateError(normalize, inPlaceDistance).Message, Does.Contain("in_place"));
+            Assert.That(InvokePrivateError(normalize, mutuallyExclusive).Message, Does.Contain("mutually exclusive"));
 
             JObject seamWithoutLoop = FlatGenerationArguments();
-            seamWithoutLoop["loop_seam"] = new JArray("pose");
+            seamWithoutLoop["loop_seam"] = new JArray("RotationY");
             Assert.That(InvokePrivateError(normalize, seamWithoutLoop).Message, Does.Contain("loop_enabled"));
 
             JObject travelPositionSeam = FlatGenerationArguments();
             travelPositionSeam["locomotion_mode"] = "travel";
-            travelPositionSeam["speed_mps"] = 1.0;
-            travelPositionSeam["path_start_angle_degrees"] = 0;
-            travelPositionSeam["path_end_angle_degrees"] = 0;
             travelPositionSeam["loop_enabled"] = true;
-            travelPositionSeam["loop_seam"] = new JArray("positionXYZ");
-            Assert.That(InvokePrivateError(normalize, travelPositionSeam).Message, Does.Contain("positionXYZ"));
+            travelPositionSeam["loop_seam"] = new JArray("positionX", "RotationY");
+            JObject normalized = (JObject)normalize.Invoke(null, new object[] { travelPositionSeam });
+            CollectionAssert.AreEqual(new[] { "positionX", "RotationY" },
+                normalized["loop"]?["seam_channels"]?.Values<string>());
+            Assert.That(normalized["loop"]?["lock_pos"]?["x"]?.Value<bool>(), Is.True);
+            Assert.That(normalized["loop"]?["lock_pos"]?["y"]?.Value<bool>(), Is.False);
+            Assert.That(normalized["loop"]?["lock_pos"]?["z"]?.Value<bool>(), Is.False);
+
+            JObject optionalPose = FlatGenerationArguments();
+            optionalPose["loop_enabled"] = true;
+            optionalPose["loop_seam"] = new JArray("pose");
+            Assert.That(InvokePrivateError(normalize, optionalPose).Message, Does.Contain("Body pose continuity is always enabled"));
 
             JObject loopWithOut = FlatGenerationArguments();
             loopWithOut["loop_enabled"] = true;

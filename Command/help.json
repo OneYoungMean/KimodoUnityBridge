@@ -2909,9 +2909,10 @@
       "documentation": {
         "when_to_use": "Submit one flat UI-oriented animation generation request for a character in the current scene context.",
         "behavior": [
-          "Provide character, prompt, duration_seconds, and locomotion_mode. Use top-level pose_targets, root_targets, and effector_targets for hard targets.",
-          "Travel requires exactly one of speed_mps or distance_m and both path angle fields; generation derives the missing distance when speed is supplied.",
+          "Provide character, prompt, duration_seconds, and locomotion_mode. Both locomotion modes generate a root trajectory. In Place bakes planar XZ displacement into the pose through AnimationClip settings while preserving root curves; Travel leaves Unity root-motion extraction enabled.",
+          "speed_mps and distance_m are optional and mutually exclusive. Path angles are optional as a pair. When omitted, the model infers the route from the prompt.",
           "Use in_source_clip/out_source_clip/inside_source_clip for source Clip context, or the corresponding *_source_state object for an AnimatorController State whose Motion is an AnimationClip (BlendTrees require motion_path).",
+          "During looped generation, an Inside AnimationClip with Unity loopTime enabled is sampled cyclically across the full target duration without modifying the source asset. A non-looping Inside source uses only its available overlap. Locomotion post-apply retains the generated Stage 2 root path.",
           "Use wait_seconds for cooperative Editor waiting; raw backend replay is provided by genrate_raw."
         ],
         "result_notes": [
@@ -2964,7 +2965,7 @@
               "in_place",
               "travel"
             ],
-            "description": "Whether the generated root stays in place or travels along a path."
+            "description": "Playback treatment for the generated root trajectory. Both modes retain root curves. in_place bakes XZ displacement into the pose, while travel enables Unity XZ root-motion extraction."
           },
           "speed_mps": {
             "type": "number",
@@ -3004,12 +3005,13 @@
             "items": {
               "type": "string",
               "enum": [
-                "pose",
-                "positionXYZ",
+                "positionX",
+                "positionY",
+                "positionZ",
                 "RotationY"
               ]
             },
-            "description": "Loop closure channels. pose closes body pose; positionXYZ closes root position; RotationY closes root yaw."
+            "description": "Optional root closure channels. Body pose continuity is always enabled for loops. positionX/Y/Z close the selected root position axes independently; RotationY closes root yaw."
           },
           "pose_targets": {
             "type": "array",

@@ -34,6 +34,8 @@ namespace KimodoBridge
 
     public enum KimodoInsideKeyframeMode { Uniform, FootExchange, Mixed }
 
+    public enum KimodoLocomotionMode { None, InPlace, Travel }
+
     [System.Serializable]
     public class KimodoCurveFilterOptions
     {
@@ -75,9 +77,10 @@ namespace KimodoBridge
         public int diffusionSteps = 100;
         public bool randomSeed = false;
         public int seed = 42;
+        [Tooltip("Generate a root trajectory for locomotion, then choose whether Unity extracts planar root motion during playback.")]
+        public KimodoLocomotionMode locomotionMode = KimodoLocomotionMode.None;
         [Tooltip("Generate a baseline motion, align its opening window at the loop end, then generate an extended motion and crop the added tail.")]
         public bool generateLoop;
-        [System.NonSerialized] public string[] loopSeamChannels;
         [Tooltip("When looping, copy the first frame's X root position to the loop tail.")]
         public bool loopLockPositionX;
         [Tooltip("When looping, copy the first frame's Y root position to the loop tail.")]

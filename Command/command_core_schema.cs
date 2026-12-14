@@ -176,7 +176,7 @@ namespace KimodoUnityBridge.Command
                     SessionContextCommand, AnimationAnalysisCommand),
                 GenerateAnimationCommand => CommandDocumentation(
                     "Submit one flat UI-oriented animation generation request for a character in the current scene context.",
-                    new[] { "Provide character, prompt, duration_seconds, and locomotion_mode. Use top-level pose_targets, root_targets, and effector_targets for hard targets.", "Travel requires exactly one of speed_mps or distance_m and both path angle fields; generation derives the missing distance when speed is supplied.", "Use in_source_clip/out_source_clip/inside_source_clip for source Clip context, or the corresponding *_source_state object for an AnimatorController State whose Motion is an AnimationClip (BlendTrees require motion_path).", "Use wait_seconds for cooperative Editor waiting; raw backend replay is provided by genrate_raw." },
+                    new[] { "Provide character, prompt, duration_seconds, and locomotion_mode. Both locomotion modes generate a root trajectory. In Place bakes planar XZ displacement into the pose through AnimationClip settings while preserving root curves; Travel leaves Unity root-motion extraction enabled.", "speed_mps and distance_m are optional and mutually exclusive. Path angles are optional as a pair. When omitted, the model infers the route from the prompt.", "Use in_source_clip/out_source_clip/inside_source_clip for source Clip context, or the corresponding *_source_state object for an AnimatorController State whose Motion is an AnimationClip (BlendTrees require motion_path).", "Use wait_seconds for cooperative Editor waiting; raw backend replay is provided by genrate_raw." },
                     new[] { "The accepted response contains request_id, status, preflight check results, and warnings. Command generation blocks root speed above 7 m/s or root acceleration above 10 m/s² because the model may otherwise change the requested timing. UI generation keeps these values as non-blocking diagnostics. Use the returned preflight diagnostics to assess pose/effector constraints; use pose.analysis when measured sampled joint positions are needed.", "On completion, generation.get returns Clip metadata, asset path, animation_id, generation diagnostics, and post_analysis.analysis_path when analysis is enabled. In -nographics mode, the default post-analysis still returns structured measurements and marks skipped images as nographic. Set analyze=false to omit the post-generation analysis pass." },
                     new[] { "A completed result is appended as a Timeline Clip; existing completed Clips are retained." },
                     new[] { "Map explicit path and direction requirements to supported trajectory fields; use confirmed scene/analysis evidence to resolve details the prompt leaves unspecified. Leave other optional fields at their schema defaults.", "analyze controls the post-generation structured analysis pass and defaults to true. With -nographics, screenshots are skipped while structured measurements remain available.", "Command checks validate supported request boundaries. Evaluate semantic and artistic quality with the task's acceptance criteria and analysis evidence." },
@@ -952,8 +952,8 @@ namespace KimodoUnityBridge.Command
             JObject seam = new JObject
             {
                 ["type"] = "array", ["minItems"] = 1, ["uniqueItems"] = true,
-                ["items"] = new JObject { ["type"] = "string", ["enum"] = new JArray("pose", "positionXYZ", "RotationY") },
-                ["description"] = "Loop closure channels. pose closes body pose; positionXYZ closes root position; RotationY closes root yaw."
+                ["items"] = new JObject { ["type"] = "string", ["enum"] = new JArray("positionX", "positionY", "positionZ", "RotationY") },
+                ["description"] = "Optional root closure channels. Body pose continuity is always enabled for loops. positionX/Y/Z close the selected root position axes independently; RotationY closes root yaw."
             };
             return Properties(
                 Required("character", "string", "Scene character name or object_ref from session.context."),
@@ -1334,7 +1334,7 @@ namespace KimodoUnityBridge.Command
                 {
                     ["type"] = "boolean",
                     ["default"] = true,
-                    ["description"] = "Before Stage 3, use Stage 2 root XZ and Yaw over the overlapping range; retain the source Clip's height, Pitch/Roll, and body poses."
+                    ["description"] = "Before Stage 3, use Stage 2 root XZ and Yaw over the sampled Inside range; retain the source Clip's height, Pitch/Roll, and body poses. LoopTime-enabled sources cover the full target duration in looped generation."
                 }, false));
             return Properties(new PropertyDefinition("inside", config, true));
         }

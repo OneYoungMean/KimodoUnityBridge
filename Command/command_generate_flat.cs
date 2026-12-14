@@ -47,23 +47,11 @@ namespace KimodoUnityBridge.Command
             if (hasAnyAngle && (!hasStartAngle || !hasEndAngle))
                 throw new InvalidOperationException("path_start_angle_degrees and path_end_angle_degrees must be supplied together.");
 
-            if (locomotionMode == "travel")
-            {
-                if (hasSpeed == hasDistance)
-                    throw new InvalidOperationException("travel requires exactly one of speed_mps or distance_m; they are mutually exclusive.");
-                if (!hasStartAngle || !hasEndAngle)
-                    throw new InvalidOperationException("Travel distance cannot be inferred without path_start_angle_degrees and path_end_angle_degrees.");
-                distance = hasSpeed ? speed * durationSeconds : distance;
-            }
-            else
-            {
-                if ((hasSpeed && Math.Abs(speed) > 1e-7) || (hasDistance && Math.Abs(distance) > 1e-7))
-                    throw new InvalidOperationException("locomotion_mode=in_place cannot use a non-zero speed_mps or distance_m.");
-                if (hasSpeed && hasDistance)
-                    throw new InvalidOperationException("speed_mps and distance_m are mutually exclusive.");
-                if (hasSpeed || hasDistance)
-                    distance = hasSpeed ? speed * durationSeconds : distance;
-            }
+            if (hasSpeed && hasDistance)
+                throw new InvalidOperationException("speed_mps and distance_m are mutually exclusive.");
+            if (hasSpeed && speed < 0d)
+                throw new InvalidOperationException("speed_mps must be non-negative.");
+            if (hasSpeed) distance = speed * durationSeconds;
 
             if (distance < -1e-7) throw new InvalidOperationException("locomotion distance must be non-negative.");
             JObject rootPath = arguments["root_path"] as JObject;
@@ -76,18 +64,19 @@ namespace KimodoUnityBridge.Command
             JArray seam = arguments["loop_seam"] as JArray;
             if (seam != null && !loopEnabled)
                 throw new InvalidOperationException("loop_seam can only be supplied when loop_enabled is true.");
+            if (seam != null && !seam.HasValues)
+                throw new InvalidOperationException("loop_seam must select at least one root channel. Body pose continuity is always enabled for loops.");
             if (loopEnabled && (arguments.Property("out_source_clip") != null || arguments.Property("out_source_state") != null))
                 throw new InvalidOperationException("loop_enabled cannot be combined with an Out source; choose loop closure or an outside Out source.");
             HashSet<string> seamValues = new HashSet<string>(StringComparer.Ordinal);
-            foreach (JToken token in seam ?? new JArray("pose"))
+            foreach (JToken token in seam ?? new JArray())
             {
                 string value = token?.Value<string>();
-                if (value != "pose" && value != "positionXYZ" && value != "RotationY")
-                    throw new InvalidOperationException("loop_seam values must be pose, positionXYZ, or RotationY.");
+                if (value != "positionX" && value != "positionY" &&
+                    value != "positionZ" && value != "RotationY")
+                    throw new InvalidOperationException("loop_seam values must be positionX, positionY, positionZ, or RotationY. Body pose continuity is always enabled for loops.");
                 seamValues.Add(value);
             }
-            if (locomotionMode == "travel" && seamValues.Contains("positionXYZ"))
-                throw new InvalidOperationException("loop_seam=positionXYZ conflicts with travel because travel has net displacement.");
 
             JObject normalized = new JObject
             {
@@ -125,12 +114,11 @@ namespace KimodoUnityBridge.Command
                     ["enabled"] = loopEnabled,
                     ["window_frames"] = arguments.Value<int?>("loop_window_frames") ?? 30,
                     ["sample_count"] = arguments.Value<int?>("loop_sample_count") ?? 2,
-                    ["seam_channels"] = new JArray(new[] { "pose", "positionXYZ", "RotationY" }.Where(seamValues.Contains)),
                     ["lock_pos"] = new JObject
                     {
-                        ["x"] = seamValues.Contains("positionXYZ"),
-                        ["y"] = seamValues.Contains("positionXYZ"),
-                        ["z"] = seamValues.Contains("positionXYZ")
+                        ["x"] = seamValues.Contains("positionX"),
+                        ["y"] = seamValues.Contains("positionY"),
+                        ["z"] = seamValues.Contains("positionZ")
                     },
                     ["lock_rot"] = new JObject
                     {
@@ -139,6 +127,8 @@ namespace KimodoUnityBridge.Command
                         ["z"] = false
                     }
                 };
+                if (seam != null)
+                    loop["seam_channels"] = new JArray(new[] { "positionX", "positionY", "positionZ", "RotationY" }.Where(seamValues.Contains));
                 normalized["loop"] = loop;
             }
 
